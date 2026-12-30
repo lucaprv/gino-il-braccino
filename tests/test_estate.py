@@ -153,3 +153,14 @@ async def test_soglie_sbagliate(hass, casa):
     e = await installa(hass)
     r = await opzioni(hass, e, "estate", {C_TEMP_MAX: 25, C_TEMP_ESTATE: 25, C_UMIDITA_MAX: 65, C_SOLE_MIN: 1500, C_ESTATE_DA: 20})
     assert r["errors"] == {C_TEMP_ESTATE: "soglie_estate"}
+
+async def test_archivio_leggibile_dalla_0_5(hass, casa):
+    """La 0.5.0 fa Memoria(**memoria) con tre campi: uno in più e Gino non parte."""
+    e, g = await estate(hass, casa); d = g.stato_da_salvare()
+    assert set(d["memoria"]) == {"decisione", "dal", "blocco_comfort"} and d["memoria_stanze"][C1][0] == "cool"
+    await hass.config_entries.async_reload(e.entry_id); await hass.async_block_till_done()
+    assert e.runtime_data.memoria.stanze[C1][0] == "cool"
+    # Archivio della 0.6.0, con le stanze dentro la memoria, e di una versione futura
+    s = e.runtime_data.stato_da_salvare(); s["memoria"] |= {"stanze": s.pop("memoria_stanze"), "novita": 1}
+    await e.runtime_data._store.async_save(s); await e.runtime_data.async_carica()
+    assert e.runtime_data.memoria.stanze[C1][0] == "cool"

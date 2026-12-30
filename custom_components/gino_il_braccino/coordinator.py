@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from dataclasses import fields
 from datetime import date, timedelta
 import json
 import logging
@@ -204,7 +205,10 @@ class Gino(DataUpdateCoordinator[Esito]):
                 self.obiettivo = t
             self.simula = not self.opt.get(C_FV)
             return
-        self.memoria = Memoria(**d["memoria"])
+        # Solo i campi conosciuti: l'archivio può venire da un'altra versione
+        noti = {f.name for f in fields(Memoria)}
+        self.memoria = Memoria(**{k: v for k, v in d["memoria"].items() if k in noti})
+        self.memoria.stanze = d.get("memoria_stanze", self.memoria.stanze)
         for k in (
             "modalita", "modalita_prima", "obiettivo", "simula", "sim", "attesi", "applicato", "pausa_fino",
             "risparmio_totale", "risparmio_oggi", "giorno", "commento",
@@ -216,7 +220,9 @@ class Gino(DataUpdateCoordinator[Esito]):
     def stato_da_salvare(self) -> dict[str, Any]:
         """Dati persistenti."""
         return {
-            "memoria": vars(self.memoria).copy(),
+            # Le stanze a parte: la 0.5.0 rifiuta campi in più e non partirebbe
+            "memoria": {k: v for k, v in vars(self.memoria).items() if k != "stanze"},
+            "memoria_stanze": self.memoria.stanze,
             "modalita": self.modalita,
             "modalita_prima": self.modalita_prima,
             "obiettivo": self.obiettivo,

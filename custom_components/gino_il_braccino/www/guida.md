@@ -152,6 +152,15 @@ Per aprire la pagina quando è nascosta:
 
 Per farlo tornare nella barra usa la stessa opzione, dalla pagina oppure da **Configura** nella scheda dell'integrazione.
 
+## Tornare a una versione precedente
+
+1. Fai un backup e metti Gino su **Spento**.
+2. In Impostazioni di Home Assistant, Marketplace, apri **Gino il Braccino**.
+3. Nel menu con i tre puntini scegli **Installa un'altra versione**, poi la versione che vuoi.
+4. Riavvia Home Assistant, ricarica questa pagina e riaccendi Gino.
+
+Le impostazioni restano. Le versioni disponibili partono dalla 0.5.0. Se hai la 0.6.0, passa prima dalla 0.6.1: scendendo direttamente alla 0.5.0 Gino non partirebbe.
+
 ## Se qualcosa non va
 
 - **Gino non accende nulla**: controlla che sia in Automatico, che il fotovoltaico simulato sia spento e che non sia in pausa. Lo stato è scritto sotto i comandi.
