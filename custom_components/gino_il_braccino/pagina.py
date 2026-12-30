@@ -36,8 +36,10 @@ FILE = "/gino_il_braccino_www"
 
 async def async_prepara_pagina(hass: HomeAssistant) -> None:
     """Pubblica i file e registra i comandi: una volta sola."""
+    # La versione nel percorso vale per tutti i file: il browser non usa quelli vecchi
+    versione = (await async_get_integration(hass, DOMAIN)).version
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(FILE, str(Path(__file__).parent / "www"), False)]
+        [StaticPathConfig(f"{FILE}/{versione}", str(Path(__file__).parent / "www"), False)]
     )
     websocket_api.async_register_command(hass, ws_stato)
     websocket_api.async_register_command(hass, ws_impostazioni)
@@ -63,7 +65,7 @@ async def async_mostra_pagina(hass: HomeAssistant, nella_barra: bool) -> None:
                 "embed_iframe": False,
                 "trust_external": False,
                 "handle_safe_area": False,
-                "module_url": f"{FILE}/gino-pagina.js?v={versione}",
+                "module_url": f"{FILE}/{versione}/gino-pagina.js",
             }
         },
         update=True,

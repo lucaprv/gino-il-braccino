@@ -10,10 +10,10 @@ async def test_pagina(hass, casa, hass_ws_client, hass_client):
     e = await installa(hass)
     p = hass.data[frontend.DATA_PANELS]["gino"]
     url = p.config["_panel_custom"]["module_url"]
-    assert url.endswith("?v=0.5.0")
+    assert url == "/gino_il_braccino_www/0.5.0/gino-pagina.js"
     c = await hass_client()
     for f in ("gino-pagina.js", "gino-voce.js", "guida.md"):
-        assert (await c.get(f"/gino_il_braccino_www/{f}?v=0.5.0")).status == 200
+        assert (await c.get(f"/gino_il_braccino_www/0.5.0/{f}")).status == 200
     ws = await hass_ws_client(hass)
     async def chiedi(**k):
         await ws.send_json_auto_id(k); return await ws.receive_json()
@@ -63,3 +63,11 @@ async def test_barra_laterale(hass, casa):
     assert pannelli["gino"].show_in_sidebar
     d = dr.async_entries_for_config_entry(dr.async_get(hass), e.entry_id)[0]
     assert d.configuration_url == "homeassistant://gino"
+
+
+def test_niente_await_fuori_dalle_funzioni():
+    """Con un await in cima al modulo Home Assistant apre una pagina vuota."""
+    from pathlib import Path
+    import custom_components.gino_il_braccino as g
+    js = (Path(g.__file__).parent / "www" / "gino-pagina.js").read_text()
+    assert not [r for r in js.splitlines() if r[:1].strip() and "await " in r and not r.startswith("//")]

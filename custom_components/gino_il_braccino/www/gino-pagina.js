@@ -1,6 +1,6 @@
-// La versione nell'indirizzo evita che il browser usi file vecchi dopo un aggiornamento
-const versione = new URL(import.meta.url).search;
-const { voce, disegnaGino, num } = await import(`./gino-voce.js${versione}`);
+// Niente await qui fuori: Home Assistant crea la pagina appena lo script è caricato, e
+// l'elemento deve essere già registrato. I file vecchi si evitano con la versione nel percorso.
+import { voce, disegnaGino, num } from "./gino-voce.js";
 
 const DOMINIO = "gino_il_braccino";
 const ORA = 3600e3;
@@ -94,6 +94,9 @@ a{color:var(--primary-color)}
 @media (max-width:600px){header{flex-wrap:wrap;padding-bottom:0}nav{width:100%;justify-content:space-between}nav button{padding:10px 6px}.gino{grid-template-columns:96px 1fr;gap:14px;align-items:start}.titolo{font-size:20px}main{padding:12px}}
 `;
 
+// Resta in memoria tra un'apertura e l'altra, così la pagina si riempie subito
+let ultimoStato = null;
+
 class GinoPagina extends HTMLElement {
   constructor() {
     super();
@@ -101,6 +104,14 @@ class GinoPagina extends HTMLElement {
     this._scheda = "adesso";
     this._luce = [];
     this._gas = [];
+    // Se l'elemento è stato creato prima di essere registrato, le proprietà già impostate
+    // nascondono i metodi qui sotto: vanno tolte e impostate di nuovo
+    for (const k of ["narrow", "hass"]) {
+      if (!Object.hasOwn(this, k)) continue;
+      const v = this[k];
+      delete this[k];
+      this[k] = v;
+    }
   }
 
   set hass(h) {
@@ -123,10 +134,12 @@ class GinoPagina extends HTMLElement {
     this._timer = setInterval(() => this._scheda === "grafici" && this._caricaGrafici(), 5 * 60e3);
     this._oss = new ResizeObserver(() => this._disegna?.());
     this._oss.observe(this);
-    if (this._pronta) this._caricaTutto();
+    if (this._staccata) this._caricaTutto();
+    this._staccata = false;
   }
 
   disconnectedCallback() {
+    this._staccata = true;
     clearInterval(this._timer);
     this._oss?.disconnect();
   }
@@ -139,15 +152,15 @@ class GinoPagina extends HTMLElement {
 
   _avvia() {
     this.shadowRoot.innerHTML = `<style>${CSS}</style>
-<header><ha-menu-button></ha-menu-button><h1>Gino il Braccino</h1><button id="acceso" role="switch"><span></span><i></i></button>
+<header><ha-menu-button></ha-menu-button><h1>Gino il Braccino</h1><button id="acceso" role="switch" disabled><span></span><i></i></button>
 <nav role="tablist">${[["adesso", "Adesso"], ["grafici", "Grafici"], ["impostazioni", "Impostazioni"], ["guida", "Guida"]]
   .filter(([k]) => k !== "impostazioni" || this._hass.user?.is_admin)
   .map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join("")}</nav></header>
 <main>
-<p id="attesa" class="nota">Sveglio Gino…</p>
-<section id="adesso" hidden>
-  <div class="gino"><div class="faccia"></div><div><span class="finto" id="finto" hidden>Dati del fotovoltaico simulati</span>
-    <p class="titolo" aria-live="polite"></p><ul class="consigli"></ul></div></div>
+<p id="attesa" class="nota" hidden></p>
+<section id="adesso" inert>
+  <div class="gino"><div class="faccia">${disegnaGino("attento")}</div><div><span class="finto" id="finto" hidden>Dati del fotovoltaico simulati</span>
+    <p class="titolo" aria-live="polite">Un attimo, faccio due conti…</p><ul class="consigli"></ul></div></div>
   <div class="carta"><h2>Un'ora di caldo, adesso</h2><p class="nota">Quanto costa lo stesso calore coi clima e col gas.</p><div class="numeri" id="costi"></div></div>
   <div class="carta"><h2>La casa</h2><p class="nota" id="nota-casa"></p><div class="numeri" id="casa"></div></div>
   <div class="carta"><h2>Comandi</h2><div class="riga">
@@ -196,25 +209,35 @@ class GinoPagina extends HTMLElement {
       i.addEventListener("input", () => this._valoreSim(i.dataset.sim, i.value));
       i.addEventListener("change", () => this._numero(this._s.entita[i.dataset.sim], i));
     });
-    this._pronta = true;
+    this._vai(this._scheda);
+    if (ultimoStato) this._usa(ultimoStato);
     this._caricaTutto();
   }
 
   async _caricaTutto() {
     try {
-      this._s = await this._hass.callWS({ type: `${DOMINIO}/stato` });
+      ultimoStato = await this._hass.callWS({ type: `${DOMINIO}/stato` });
     } catch (e) {
+      this.$("#attesa").hidden = false;
       this.$("#attesa").textContent = `Gino non risponde ancora (${e.message || e.code}). Riprovo tra poco.`;
       setTimeout(() => this.isConnected && this._caricaTutto(), 3000);
       return;
     }
     this.$("#attesa").hidden = true;
-    this._firma = null;
-    this._disegnaAi();
-    this._vai(this._scheda);
-    this._aggiorna();
+    this._usa(ultimoStato);
+    if (this._scheda === "grafici") this._caricaGrafici();
     await this._caricaConsumi();
     this._firma = null;
+    this._aggiorna();
+  }
+
+  /** Riempie la pagina con le entità di Gino. */
+  _usa(stato) {
+    const ridisegna = this._s?.ai !== stato.ai;
+    this._s = stato;
+    this._firma = null;
+    this.$("#adesso").inert = this.$("#acceso").disabled = false;
+    if (ridisegna) this._disegnaAi();
     this._aggiorna();
   }
 
@@ -663,7 +686,7 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
     const box = this.$("#guida");
     if (box.childElementCount) return;
     try {
-      const r = await fetch(new URL(`guida.md${versione}`, import.meta.url));
+      const r = await fetch(new URL("guida.md", import.meta.url));
       if (!r.ok) throw new Error(r.status);
       box.innerHTML = this._testoGuida(await r.text());
     } catch (e) {
