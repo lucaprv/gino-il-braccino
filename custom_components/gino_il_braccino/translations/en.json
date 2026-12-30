@@ -1,0 +1,365 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Gino il Braccino",
+        "data": {
+          "termostato": "Termostato dei termosifoni",
+          "climatizzatori": "Climatizzatori",
+          "prezzo_energia": "Prezzo energia (€/kWh)",
+          "prezzo_gas_ora": "Costo del gas per ora di caldaia accesa (€/h)",
+          "caldaia_kw": "Potenza utile media della caldaia",
+          "temperatura_esterna": "Temperatura esterna"
+        },
+        "description": "Partiamo dall'essenziale. Il resto si regola dopo, con Configura.",
+        "data_description": {
+          "caldaia_kw": "Calore medio che la caldaia dà mentre brucia, non la potenza massima di targa. Deve corrispondere allo stesso consumo orario usato per il costo in €/h: ogni Smc/h di gas dà circa 9,6 kW.",
+          "temperatura_esterna": "Meteo o sensore. Serve a stimare la resa dei clima."
+        }
+      }
+    },
+    "error": {
+      "serve_un_clima": "Scegli almeno un climatizzatore.",
+      "termostato_tra_i_clima": "Il termostato dei termosifoni non può essere anche un climatizzatore.",
+      "soglie_batteria": "La carica minima deve essere più bassa di quella che consideri piena.",
+      "serve_ai": "Per il commento automatico scegli un'entità AI.",
+      "gia_presente": "Questo apparecchio c'è già."
+    },
+    "abort": {
+      "single_instance_allowed": "Gino è già installato, ne basta uno."
+    }
+  },
+  "options": {
+    "error": {
+      "serve_un_clima": "Scegli almeno un climatizzatore.",
+      "termostato_tra_i_clima": "Il termostato dei termosifoni non può essere anche un climatizzatore.",
+      "soglie_batteria": "La carica minima deve essere più bassa di quella che consideri piena.",
+      "serve_ai": "Per il commento automatico scegli un agente AI.",
+      "gia_presente": "Questo apparecchio c'è già.",
+      "serve_echo": "Per farlo parlare da solo scegli almeno un Echo."
+    },
+    "step": {
+      "init": {
+        "title": "Impostazioni di Gino",
+        "menu_options": {
+          "fotovoltaico": "Fotovoltaico e batteria",
+          "prezzi": "Prezzi e rese",
+          "comfort": "Termostato e comfort",
+          "regole": "Regole di decisione",
+          "consumi": "Consumi per i grafici",
+          "voce": "Voce di Gino (AI)",
+          "alexa": "Alexa",
+          "pagina": "Pagina e barra laterale"
+        }
+      },
+      "fotovoltaico": {
+        "title": "Fotovoltaico e batteria",
+        "data": {
+          "sensore_fv": "Produzione fotovoltaica",
+          "sensore_casa": "Consumo totale della casa",
+          "sensore_rete": "Potenza scambiata con la rete",
+          "rete_invertita": "Rete: il valore positivo è immissione",
+          "sensore_soc": "Carica della batteria (%)",
+          "sensore_batteria": "Potenza della batteria",
+          "batteria_invertita": "Batteria: il valore positivo è carica",
+          "soc_min": "Carica minima da non toccare",
+          "soc_piena": "Carica da considerare piena",
+          "scarica_max": "Potenza massima di scarica",
+          "carica_max": "Potenza massima di carica"
+        },
+        "description": "Lascia vuoti i sensori che non hai ancora. Quando l'impianto è attivo, inseriscili qui e spegni l'interruttore del fotovoltaico simulato.",
+        "data_description": {
+          "sensore_casa": "Deve comprendere anche i climatizzatori.",
+          "sensore_rete": "Serve solo se manca il consumo totale della casa. Di norma positivo è prelievo.",
+          "sensore_batteria": "Serve solo insieme alla rete. Di norma positivo è scarica."
+        }
+      },
+      "prezzi": {
+        "title": "Prezzi e rese",
+        "data": {
+          "prezzo_energia": "Prezzo energia (€/kWh)",
+          "prezzo_gas_ora": "Costo del gas per ora di caldaia accesa (€/h)",
+          "caldaia_kw": "Potenza utile media della caldaia",
+          "prezzo_immissione": "Quanto ti pagano l'energia immessa",
+          "cop_7": "Resa dei clima (COP) con 7 °C fuori",
+          "cop_0": "Resa dei clima (COP) con 0 °C fuori"
+        },
+        "description": "I prezzi si leggono dalle entità scelte: se li cambi lì, Gino li usa subito.",
+        "data_description": {
+          "caldaia_kw": "Calore medio che la caldaia dà mentre brucia, non la potenza massima di targa. Deve corrispondere allo stesso consumo orario usato per il costo in €/h: ogni Smc/h di gas dà circa 9,6 kW.",
+          "cop_7": "Lo trovi nella scheda tecnica. 3,5 vuol dire 3,5 kWh di calore per ogni kWh elettrico."
+        }
+      },
+      "comfort": {
+        "title": "Termostato e comfort",
+        "data": {
+          "termostato": "Termostato dei termosifoni",
+          "temperatura_esterna": "Temperatura esterna",
+          "temperature_protette": "Temperature da proteggere",
+          "tolleranza_comfort": "Di quanto può scendere sotto la temperatura desiderata",
+          "attesa_comfort": "Tempo concesso ai clima per scaldare",
+          "fuori_stagione": "Non scaldare se fuori ci sono almeno"
+        },
+        "data_description": {
+          "temperature_protette": "Se una di queste resta fredda con i clima accesi, Gino torna ai termosifoni. Vuoto: usa il termostato."
+        }
+      },
+      "regole": {
+        "title": "Regole di decisione",
+        "data": {
+          "strategia": "Quando usare i clima",
+          "tolleranza_rete": "Prelievo dalla rete tollerato per i clima",
+          "risparmio_minimo": "Risparmio minimo per passare ai clima",
+          "tempo_minimo": "Tempo minimo tra un cambio e l'altro",
+          "limite_potenza": "Prelievo massimo dalla rete",
+          "consumo_base": "Consumo di base stimato",
+          "finestra_media": "Media di produzione e consumi su",
+          "pausa_manuale": "Pausa dopo un comando a mano"
+        },
+        "data_description": {
+          "consumo_base": "Usato solo se manca il sensore del consumo di casa.",
+          "finestra_media": "Evita che una nuvola faccia cambiare idea a Gino.",
+          "tolleranza_rete": "Vale solo se hai scelto Solo sole e batteria."
+        }
+      },
+      "voce": {
+        "title": "Voce di Gino (AI)",
+        "data": {
+          "ai_task": "Agente AI",
+          "commento_automatico": "Commenta quando cambia decisione (al massimo una volta l'ora)"
+        },
+        "description": "L'AI spiega e risponde, ma non comanda: le decisioni le prendono i conti. Ogni commento usa il servizio AI scelto, con i suoi eventuali costi.",
+        "data_description": {
+          "ai_task": "Facoltativo: Gino lo usa per i commenti e per le domande che non conosce da solo. Va bene un'entità AI Task o un agente di conversazione. Se scegli un agente di conversazione, togligli il controllo della casa nelle sue impostazioni: altrimenti potrebbe comandare dispositivi per conto suo. Non scegliere Gino stesso."
+        }
+      },
+      "consumi": {
+        "title": "Consumi per i grafici",
+        "description": "Servono alla pagina di Gino per mostrare i consumi veri, giorno per giorno.",
+        "data": {
+          "statistica_elettricita": "Elettricità prelevata",
+          "ore_caldaia": "Ore di caldaia accesa oggi"
+        },
+        "data_description": {
+          "statistica_elettricita": "Vuoto: uso la prima fonte di rete della dashboard Energia.",
+          "ore_caldaia": "Un sensore che conta le ore di caldaia accesa oggi e riparte da zero ogni notte. Se manca, i dati del gas non compaiono."
+        }
+      },
+      "alexa": {
+        "title": "Alexa",
+        "description": "Servono gli Echo dell'integrazione Alexa Devices. Gino a voce risponde, ma non comanda nulla.",
+        "data": {
+          "echo_ascolto": "Echo da cui puoi chiamare Gino",
+          "echo_voce": "Echo da cui Gino parla di sua iniziativa",
+          "parla_da_solo": "Avvisa a voce quando cambia decisione",
+          "silenzio_da": "Silenzio dalle",
+          "silenzio_a": "Silenzio fino alle"
+        },
+        "data_description": {
+          "echo_ascolto": "Scegli le entità che finiscono con Voce. Gino risponde dallo stesso Echo quando sente il suo nome.",
+          "echo_voce": "Scegli le entità che finiscono con Parla. Con il fotovoltaico simulato Gino non avvisa.",
+          "silenzio_da": "Vale solo per gli avvisi: se lo chiami, risponde sempre."
+        }
+      },
+      "pagina": {
+        "title": "Pagina e barra laterale",
+        "data": {
+          "nella_barra": "Mostra Gino nella barra laterale"
+        },
+        "data_description": {
+          "nella_barra": "Se lo nascondi, la pagina si apre ancora: vai in Impostazioni, Dispositivi e servizi, Gino il Braccino, apri il dispositivo e premi Visita. Oppure usa l'indirizzo di Home Assistant seguito da /gino."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "climatizzatore": {
+      "entry_type": "Climatizzatore",
+      "initiate_flow": {
+        "user": "Aggiungi climatizzatore",
+        "reconfigure": "Modifica"
+      },
+      "step": {
+        "user": {
+          "title": "Aggiungi climatizzatore",
+          "data": {
+            "entita": "Climatizzatore",
+            "sensore_potenza": "Sensore di potenza",
+            "watt": "Potenza media mentre scalda"
+          },
+          "data_description": {
+            "watt": "Usata quando il sensore di potenza manca o il clima è spento."
+          }
+        },
+        "reconfigure": {
+          "title": "Modifica climatizzatore",
+          "data": {
+            "entita": "Climatizzatore",
+            "sensore_potenza": "Sensore di potenza",
+            "watt": "Potenza media mentre scalda"
+          },
+          "data_description": {
+            "watt": "Usata quando il sensore di potenza manca o il clima è spento."
+          }
+        }
+      },
+      "error": {
+        "serve_un_clima": "Scegli almeno un climatizzatore.",
+        "termostato_tra_i_clima": "Il termostato dei termosifoni non può essere anche un climatizzatore.",
+        "soglie_batteria": "La carica minima deve essere più bassa di quella che consideri piena.",
+        "serve_ai": "Per il commento automatico scegli un'entità AI.",
+        "gia_presente": "Questo apparecchio c'è già."
+      },
+      "abort": {
+        "reconfigure_successful": "Modifica salvata."
+      }
+    },
+    "elettrodomestico": {
+      "entry_type": "Elettrodomestico",
+      "initiate_flow": {
+        "user": "Aggiungi elettrodomestico",
+        "reconfigure": "Modifica"
+      },
+      "step": {
+        "user": {
+          "title": "Aggiungi elettrodomestico",
+          "data": {
+            "nome": "Nome",
+            "entita": "Sensore di potenza o di stato",
+            "watt": "Potenza media in funzione"
+          },
+          "data_description": {
+            "entita": "Un sensore in watt, oppure uno stato come running oppure on.",
+            "watt": "Usata solo se il sensore non misura i watt."
+          }
+        },
+        "reconfigure": {
+          "title": "Modifica elettrodomestico",
+          "data": {
+            "nome": "Nome",
+            "entita": "Sensore di potenza o di stato",
+            "watt": "Potenza media in funzione"
+          },
+          "data_description": {
+            "entita": "Un sensore in watt, oppure uno stato come running oppure on.",
+            "watt": "Usata solo se il sensore non misura i watt."
+          }
+        }
+      },
+      "error": {
+        "serve_un_clima": "Scegli almeno un climatizzatore.",
+        "termostato_tra_i_clima": "Il termostato dei termosifoni non può essere anche un climatizzatore.",
+        "soglie_batteria": "La carica minima deve essere più bassa di quella che consideri piena.",
+        "serve_ai": "Per il commento automatico scegli un'entità AI.",
+        "gia_presente": "Questo apparecchio c'è già."
+      },
+      "abort": {
+        "reconfigure_successful": "Modifica salvata."
+      }
+    }
+  },
+  "selector": {
+    "strategia": {
+      "options": {
+        "autoconsumo": "Solo sole e batteria",
+        "risparmio": "Conta solo il costo (anche dalla rete)"
+      }
+    }
+  },
+  "services": {
+    "chiedi": {
+      "name": "Chiedi a Gino",
+      "description": "Fa una domanda a Gino sui dati energetici del momento.",
+      "fields": {
+        "domanda": {
+          "name": "Domanda",
+          "description": "Cosa vuoi sapere."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "decisione": {
+        "name": "Decisione",
+        "state": {
+          "termosifoni": "Termosifoni",
+          "climatizzatori": "Climatizzatori",
+          "riposo": "Riposo"
+        }
+      },
+      "motivo": {
+        "name": "Motivo"
+      },
+      "commento": {
+        "name": "Commento"
+      },
+      "risparmio_ora": {
+        "name": "Risparmio orario"
+      },
+      "costo_clima": {
+        "name": "Costo clima"
+      },
+      "costo_gas": {
+        "name": "Costo gas equivalente"
+      },
+      "surplus": {
+        "name": "Surplus solare"
+      },
+      "autoconsumo": {
+        "name": "Autoconsumo clima"
+      },
+      "cop": {
+        "name": "COP stimato"
+      },
+      "risparmio_oggi": {
+        "name": "Risparmio oggi"
+      },
+      "risparmio_totale": {
+        "name": "Risparmio totale"
+      }
+    },
+    "select": {
+      "modalita": {
+        "name": "Modalità",
+        "state": {
+          "spento": "Spento",
+          "consiglia": "Consiglia",
+          "automatico": "Automatico"
+        }
+      }
+    },
+    "switch": {
+      "acceso": {
+        "name": "Acceso"
+      },
+      "simula": {
+        "name": "Fotovoltaico simulato"
+      }
+    },
+    "button": {
+      "commenta": {
+        "name": "Chiedi un commento"
+      }
+    },
+    "number": {
+      "obiettivo": {
+        "name": "Temperatura desiderata"
+      },
+      "sim_fv": {
+        "name": "Simulazione produzione"
+      },
+      "sim_casa": {
+        "name": "Simulazione consumo casa"
+      },
+      "sim_soc": {
+        "name": "Simulazione batteria"
+      }
+    },
+    "conversation": {
+      "conversazione": {
+        "name": "Voce"
+      }
+    }
+  }
+}

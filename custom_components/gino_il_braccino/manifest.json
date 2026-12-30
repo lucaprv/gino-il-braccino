@@ -1,0 +1,33 @@
+{
+  "domain": "gino_il_braccino",
+  "name": "Gino il Braccino",
+  "after_dependencies": [
+    "ai_task",
+    "alexa_devices",
+    "climate",
+    "energy",
+    "history",
+    "recorder"
+  ],
+  "categories": [
+    "energy",
+    "climate"
+  ],
+  "codeowners": [
+    "@lucaprv"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "conversation",
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/lucaprv/gino-il-braccino",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/lucaprv/gino-il-braccino/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.5.0"
+}

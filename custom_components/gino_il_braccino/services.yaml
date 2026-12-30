@@ -1,0 +1,7 @@
+chiedi:
+  fields:
+    domanda:
+      required: true
+      example: "Conviene fare la lavatrice adesso?"
+      selector:
+        text:

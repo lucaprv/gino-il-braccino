@@ -1,0 +1,127 @@
+# Gino il Braccino
+
+Integrazione per Home Assistant che sceglie se scaldare casa con i climatizzatori o con i termosifoni a gas, in base a sole, batteria, consumi e prezzi. È tirchio, ma non ti lascia al freddo. Tutti i testi sono in italiano.
+
+![La pagina di Gino](docs/pagina.png)
+
+I numeri nell'immagine sono di esempio.
+
+## Installazione
+
+Serve Home Assistant 2026.12 o successivo. HACS non va installato: dalla 2026.11 è dentro Home Assistant e si chiama Marketplace.
+
+1. Vai in **Impostazioni > Marketplace** e in alto a destra scegli **Add from link** (Aggiungi da link).
+2. Scrivi `https://github.com/lucaprv/gino-il-braccino` e conferma. La prima volta ti chiede di collegare un account GitHub con un codice.
+3. Apri **Gino il Braccino** nell'elenco e premi **Install**.
+4. Se Home Assistant lo chiede, riavvia. Poi vai in **Impostazioni > Dispositivi e servizi > Aggiungi integrazione** e scegli **Gino il Braccino**.
+
+### Se avevi copiato la cartella a mano
+
+Le impostazioni non sono nella cartella, quindi non si perdono.
+
+1. Fai un backup di Home Assistant.
+2. **Non** eliminare Gino da Dispositivi e servizi e non cancellare la cartella.
+3. Segui i passi da 1 a 3 qui sopra: il Marketplace sostituisce i file della cartella `custom_components/gino_il_braccino`.
+4. Riavvia Home Assistant. Non serve aggiungere di nuovo l'integrazione.
+5. Apri la pagina di Gino e controlla modalità, prezzi e apparecchi. Se sembra vecchia, ricaricala con Ctrl+F5.
+
+Da quel momento non copiare più i file a mano.
+
+### Aggiornamenti
+
+Le nuove versioni compaiono in **Impostazioni > Aggiornamenti**. Il Marketplace controlla i repository aggiunti da link all'avvio e ogni 48 ore. Dopo ogni aggiornamento Home Assistant va riavviato.
+
+## Prima configurazione
+
+| Campo | Cosa mettere |
+| --- | --- |
+| Termostato dei termosifoni | l'entità `climate` che comanda la caldaia |
+| Climatizzatori | uno o più climatizzatori che possono scaldare |
+| Prezzo energia | un'entità in €/kWh, per esempio un aiutante Numero |
+| Costo gas per ora | un'entità in €/h: quanto costa un'ora di caldaia accesa |
+| Potenza utile media della caldaia | il calore medio in kW mentre brucia |
+| Temperatura esterna | il meteo o un sensore |
+
+### Costo del gas e potenza della caldaia
+
+Parti dal gas che la caldaia consuma in un'ora di accensione, in Smc/h. Si ricava dal contatore e dalle ore di accensione.
+
+- Costo per ora = Smc/h × prezzo di uno Smc.
+- Potenza utile media in kW = Smc/h × 9,6 × rendimento (circa 1 per una caldaia a condensazione).
+
+Con 1 Smc/h, 1 €/Smc e rendimento 1 sono 1 €/h e 9,6 kW. Usa lo stesso consumo per entrambi i conti, non la potenza massima di targa.
+
+### Ore di caldaia
+
+Per vedere quanto gas hai usato, scegli in **Consumi per i grafici** un sensore che conta le ore di caldaia accesa oggi e riparte da zero ogni notte. Senza, Gino funziona lo stesso ma non mostra i consumi di gas.
+
+## Le tre modalità
+
+- **Spento**: Gino non tocca nulla. I sensori continuano a mostrare i conti.
+- **Consiglia** (all'inizio è così): dice cosa farebbe, senza comandare.
+- **Automatico**: accende e spegne davvero climatizzatori e termostato.
+
+L'interruttore **Acceso** (`switch.gino_il_braccino_acceso`, nella scheda dell'integrazione e in alto nella pagina) mette Gino su Spento. Quando lo riaccendi torna alla modalità di prima.
+
+Finché l'interruttore **Fotovoltaico simulato** è acceso Gino non comanda nulla, nemmeno in Automatico: un sole finto non deve accendere climatizzatori veri. All'inizio è acceso. Per provarlo, sposta i cursori di produzione, consumo casa e batteria e guarda come cambiano Decisione e Motivo: in simulazione la risposta è immediata, senza il tempo minimo tra un cambio e l'altro.
+
+## Come decide
+
+Ogni minuto:
+
+1. Toglie dal sole il consumo della casa, elettrodomestici compresi. Quello che resta va ai clima, poi si usa la batteria, poi la rete.
+2. Calcola quanto costa un'ora di clima. L'energia della batteria piena costa zero (o quanto ti pagano l'immissione); più la batteria è scarica, più il suo costo si avvicina al prezzo della rete, perché di notte andrebbe ricomprata.
+3. Calcola quanto costerebbe lo stesso calore a gas: calore dei clima diviso la potenza della caldaia, per il costo di un'ora di caldaia.
+4. Sceglie, secondo l'opzione **Quando usare i clima** in Configura > Regole di decisione. Con **Solo sole e batteria** (predefinita) i clima non si accendono se servono più di 200 W dalla rete. Con **Conta solo il costo** si accendono ogni volta che costano meno del gas, anche dalla rete.
+
+Le protezioni:
+
+- almeno 30 minuti tra un cambio e l'altro, e media di 10 minuti su sole e consumi;
+- se dopo un'ora di clima la casa è più di 1,5 °C sotto la temperatura desiderata, torna ai termosifoni;
+- se il prelievo supererebbe il limite impostato (3 kW all'inizio, metti quello del tuo contratto), niente clima;
+- il termostato si spegne solo dopo che almeno un clima ha confermato l'accensione;
+- se cambi qualcosa a mano, Gino si ferma per 2 ore. Se spegni tutti i clima, riaccende prima i termosifoni;
+- se lo metti in Consiglia o Spento, lo disattivi o lo rimuovi, riaccende i termosifoni che aveva spento.
+
+Se Home Assistant stesso si ferma mentre il termostato è spento, nessuno lo riaccende: in quel caso va fatto a mano.
+
+## Impostazioni
+
+- **Configura**: fotovoltaico e batteria, prezzi e rese, comfort, regole, consumi per i grafici, voce AI, Alexa, pagina e barra laterale. Le stesse schede sono nella pagina di Gino.
+- **Aggiungi climatizzatore**: uno alla volta, con sensore di potenza e consumo medio.
+- **Aggiungi elettrodomestico**: un sensore di stato oppure una presa che misura i watt.
+
+La pagina **Gino** nel menu laterale mostra consigli, grafici, impostazioni e una [guida](custom_components/gino_il_braccino/www/guida.md). Si può togliere dalla barra: resta raggiungibile da **Visita** nel suo dispositivo, oppure all'indirizzo `/gino`.
+
+## Quando il fotovoltaico sarà attivo
+
+1. Configura > Fotovoltaico e batteria: inserisci produzione, consumo casa e carica della batteria.
+2. Controlla i due segni: di norma rete positiva vuol dire prelievo, batteria positiva vuol dire scarica.
+3. Spegni **Fotovoltaico simulato**.
+4. Dopo qualche giorno in Consiglia, passa ad Automatico.
+
+## La voce di Gino
+
+In Configura > Voce di Gino scegli l'agente AI. Vanno bene le entità AI Task (Claude, ChatGPT, Gemini, e anche Ollama, OpenRouter o LiteLLM se li installi) e gli agenti di conversazione, che coprono quasi tutti gli altri. Copilot in Home Assistant non c'è di serie: serve un'integrazione della comunità non ufficiale, [GitHub Copilot](https://tserra30.github.io/Github-Copilot-SDK-integration/), con un abbonamento a GitHub Copilot. Se usi un agente di conversazione, togligli il controllo della casa nelle sue impostazioni. Poi puoi premere **Chiedi un commento** o usare l'azione `gino_il_braccino.chiedi`. L'AI spiega e risponde, ma non comanda: le decisioni le prendono i conti. Ogni richiesta usa il tuo servizio AI e può avere un costo.
+
+## Parlare con Gino
+
+Gino risponde da solo, senza AI, alle domande più utili su consumi, costi ed elettrodomestici. Se hai scelto un agente AI, lo usa soltanto per le domande che non conosce. L'elenco e i passi per Home Assistant e per Alexa sono nella scheda Guida. In breve:
+
+- Home Assistant: l'agente di conversazione si chiama **Gino il Braccino Voce** e si sceglie in un assistente vocale.
+- Alexa: serve l'integrazione Alexa Devices. Gino legge le frasi che Amazon registra per ogni Echo e, quando sente il suo nome, risponde dallo stesso Echo. Amazon a volte passa la frase in ritardo o vuota: in quel caso Gino non può rispondere.
+- Una vera conversazione con Alexa, senza routine, richiede una skill personale: account sviluppatore Amazon, account AWS e Home Assistant raggiungibile da Internet. Non è inclusa.
+
+## Valori da sistemare
+
+Questi valori di partenza sono stime, da adattare al tuo impianto: resa dei clima (3,5 con 7 °C fuori e 2,7 con 0 °C), potenza media di ogni clima (1000 W), limiti della batteria (carica 20-90%, 3000 W in carica e scarica).
+
+## Limiti di questa versione
+
+- Gestisce solo il riscaldamento, non il raffrescamento estivo.
+- Accende tutti i climatizzatori configurati o nessuno.
+- Non usa ancora le previsioni del sole.
+
+## Per chi sviluppa
+
+Le prove sono in `tests/` e usano `pytest-homeassistant-custom-component`. La versione in `manifest.json` deve essere uguale al tag della release.

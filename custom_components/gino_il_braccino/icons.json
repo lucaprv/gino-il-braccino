@@ -1,0 +1,21 @@
+{
+  "entity": {
+    "sensor": {
+      "decisione": {"default": "mdi:home-thermometer", "state": {"termosifoni": "mdi:radiator", "climatizzatori": "mdi:air-conditioner", "riposo": "mdi:sleep"}},
+      "motivo": {"default": "mdi:comment-question-outline"},
+      "commento": {"default": "mdi:account-voice"},
+      "risparmio_ora": {"default": "mdi:piggy-bank-outline"},
+      "costo_clima": {"default": "mdi:air-conditioner"},
+      "costo_gas": {"default": "mdi:gas-burner"},
+      "autoconsumo": {"default": "mdi:solar-power-variant"},
+      "cop": {"default": "mdi:heat-pump-outline"},
+      "risparmio_oggi": {"default": "mdi:piggy-bank"},
+      "risparmio_totale": {"default": "mdi:piggy-bank"}
+    },
+    "select": {"modalita": {"default": "mdi:account-cash"}},
+    "conversation": {"conversazione": {"default": "mdi:account-voice"}},
+    "switch": {"acceso": {"default": "mdi:power"}, "simula": {"default": "mdi:test-tube"}},
+    "button": {"commenta": {"default": "mdi:account-voice"}}
+  },
+  "services": {"chiedi": {"service": "mdi:account-voice"}}
+}
