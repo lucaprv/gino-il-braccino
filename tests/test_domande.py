@@ -16,7 +16,7 @@ def gino(**k):
     async def caldaia(da): return {x: v for x, v in {g(2): 4.0, g(1): 6.0}.items() if x >= da}
     base = dict(misure=m, data=e, par=Parametri(caldaia_kw=7, limite_potenza=4500), simula=False, opt={C_FV: "x"}, elettro=[{S_NOME: "Asciugatrice", S_WATT: 1000}], attivi=[],
         modalita="consiglia", comanda=False, in_pausa=False, risparmio_oggi=0, risparmio_totale=0, dette={},
-        ore_caldaia=lambda: 2.0, async_luce=luce, async_caldaia=caldaia)
+        ore_caldaia=lambda: 2.0, estate=False, stanze=[], umidita=lambda: [("Camera", 55.0)], async_luce=luce, async_caldaia=caldaia)
     return NS(**{**base, **{a: b for a, b in k.items() if a != "luce_"}})
 
 @pytest.mark.parametrize("domanda,attesi,k", [
@@ -44,6 +44,7 @@ def gino(**k):
     ("quanto produce il fotovoltaico", ["3000 W", "2600 W"], {"m": {"fv": 3000}}),
     ("che temperatura c'è in casa", ["19,6 °C", "8,0 °C"], {}),
     ("cosa c'è acceso", ["in funzione"], {}),
+    ("che umidità c'è", ["Camera 55%"], {}),
     ("cosa sai fare", ["Puoi chiedermi"], {}),
     ("spegni i termosifoni", ["pagina in Home Assistant"], {}),
 ])

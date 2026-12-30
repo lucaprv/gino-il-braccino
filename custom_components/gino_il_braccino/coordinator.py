@@ -7,6 +7,7 @@ from collections import deque
 from datetime import date, timedelta
 import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -24,6 +25,21 @@ from homeassistant.util import dt as dt_util
 
 from .const import *  # noqa: F403
 from .domande import async_risposta, non_capito
+from .estate import (
+    ATTESA,
+    DEUMIDIFICA,
+    ESTATE,
+    FREDDO,
+    INVERNO,
+    MODI_ESTIVI,
+    RAFFRESCA,
+    SPENTO,
+    ParametriEstate,
+    Stanza,
+    decidi_estate,
+    media_esterna,
+    stagione,
+)
 from .motore import (
     CLIMATIZZATORI,
     RIPOSO,
@@ -65,6 +81,17 @@ async def riaccendi_termosifoni(
     for entita in clima:
         if (s := hass.states.get(entita)) and s.state == "heat":
             await _imposta_clima(hass, entita, "off", None)
+
+
+async def spegni_estivi(hass: HomeAssistant, attesi: dict[str, dict[str, Any]]) -> None:
+    """Spegne i clima che Gino aveva messo a raffrescare o deumidificare, e solo quelli."""
+    for entita, a in attesi.items():
+        s = hass.states.get(entita)
+        if a["modo"] in MODI_ESTIVI and s and s.state == a["modo"]:
+            try:
+                await _imposta_clima(hass, entita, SPENTO, None)
+            except (HomeAssistantError, ValueError) as err:
+                _LOGGER.warning("%s non si spegne: %s", entita, err)
 
 
 async def _imposta_clima(
@@ -127,6 +154,12 @@ class Gino(DataUpdateCoordinator[Esito]):
             tolleranza_rete=o[C_TOLL_RETE],
             limite_potenza=o[C_LIMITE],
         )
+        self.par_estate = ParametriEstate(
+            temp_max=o[C_TEMP_MAX],
+            temp_voluta=o[C_TEMP_ESTATE],
+            umidita_max=o[C_UMIDITA_MAX],
+            sole_minimo=o[C_SOLE_MIN],
+        )
         self._store = archivio(hass, entry.entry_id)
         self._lock = asyncio.Lock()
         self._campioni: deque[tuple[float, float, float]] = deque()
@@ -138,11 +171,18 @@ class Gino(DataUpdateCoordinator[Esito]):
         self.modalita_prima = MOD_CONSIGLIA
         self.obiettivo = 20.0
         self.simula = False
-        self.sim = {"fv": 3000.0, "casa": 400.0, "soc": 95.0}
+        self.sim = {"fv": 3000.0, "casa": 400.0, "soc": 95.0, "temperatura": 28.0, "umidita": 70.0}
         # entità -> {"modo", "raggiunto", "tentativi", "quando"}
         self.attesi: dict[str, dict[str, Any]] = {}
         self.applicato: list[Any] | None = None
         self.pausa_fino = 0.0
+        self.stagione = AUTOMATICA  # scelta dall'utente
+        self.stagione_ora = INVERNO  # quella in vigore
+        self.media_esterna: float | None = None
+        self.media_quando = 0.0
+        self.pause: dict[str, float] = {}  # in estate ogni clima ha la sua pausa
+        self.stanze: list[Stanza] = []
+        self.voluti: dict[str, str] = {}
         self.risparmio_totale = 0.0
         self.risparmio_oggi = 0.0
         self.giorno = ""
@@ -168,9 +208,10 @@ class Gino(DataUpdateCoordinator[Esito]):
         for k in (
             "modalita", "modalita_prima", "obiettivo", "simula", "sim", "attesi", "applicato", "pausa_fino",
             "risparmio_totale", "risparmio_oggi", "giorno", "commento",
+            "stagione", "stagione_ora", "media_esterna", "media_quando", "pause",
         ):
             if k in d:
-                setattr(self, k, d[k])
+                setattr(self, k, {**self.sim, **d[k]} if k == "sim" else d[k])
 
     def stato_da_salvare(self) -> dict[str, Any]:
         """Dati persistenti."""
@@ -188,6 +229,11 @@ class Gino(DataUpdateCoordinator[Esito]):
             "risparmio_oggi": self.risparmio_oggi,
             "giorno": self.giorno,
             "commento": self.commento,
+            "stagione": self.stagione,
+            "stagione_ora": self.stagione_ora,
+            "media_esterna": self.media_esterna,
+            "media_quando": self.media_quando,
+            "pause": self.pause,
         }
 
     async def async_salva(self) -> None:
@@ -245,13 +291,15 @@ class Gino(DataUpdateCoordinator[Esito]):
         if s.state not in NON_VALIDI:
             return True
         return (
-            self.memoria.decisione == CLIMATIZZATORI
+            self.memoria.decisione in (CLIMATIZZATORI, RAFFRESCA, DEUMIDIFICA)
             and time.time() - s.last_changed.timestamp() < GRAZIA_CLIMA
         )
 
     def _leggi_clima(self) -> tuple[float, float]:
         """Watt assorbiti adesso e watt previsti con tutti i clima accesi."""
         ora = previsti = 0.0
+        self.stanze = []
+        self._altrui = 0.0
         for c in self.clima:
             if not self._clima_ok(c[S_ENTITA]):
                 self.avvisi.append(f"{c[S_ENTITA]} non è raggiungibile")
@@ -262,12 +310,64 @@ class Gino(DataUpdateCoordinator[Esito]):
                 "hvac_action", "heating"
             ) not in ("off", "idle")
             valida = misurata is not None and misurata > 50
+            if self.stagione_ora == ESTATE:
+                stanza = self._stanza(c, s, misurata if scalda and valida else c[S_WATT])
+                self.stanze.append(stanza)
+                if s.state != SPENTO and self.attesi.get(c[S_ENTITA], {}).get("modo") != s.state:
+                    # Acceso da altri: per Gino è un consumo della casa come un altro
+                    if not valida:
+                        self._altrui += c[S_WATT] if scalda else 0
+                    else:
+                        self._altrui += misurata
+                    continue
             if scalda:
                 ora += misurata if valida else c[S_WATT]
             elif misurata is not None:
                 ora += misurata
             previsti += misurata if scalda and valida else c[S_WATT]
         return ora, previsti
+
+    def _aria(self, c: dict[str, Any], attributo: str, sensore: str) -> float | None:
+        """Di norma conta il climatizzatore e il sensore riempie i buchi, o viceversa."""
+        letture = [self._attributo(c[S_ENTITA], attributo), self._numero(c.get(sensore))]
+        if c.get(S_PREVALE):
+            letture.reverse()
+            if c.get(sensore) and letture[0] is None:
+                self.avvisi.append(f"{c[sensore]} non dà un valore valido")
+        return next((x for x in letture if x is not None), None)
+
+    def _nome_stanza(self, entita: str) -> str:
+        s = self.hass.states.get(entita)
+        nome = re.sub(r"^clima(tizzatore)?\s+", "", s.name if s else entita, flags=re.I)
+        return nome[:1].upper() + nome[1:]
+
+    def _stanza(self, c: dict[str, Any], s: State, watt: float) -> Stanza:
+        """L'aria intorno a un climatizzatore, dal suo sensore o da quello scelto."""
+        entita = c[S_ENTITA]
+        if self.simula:
+            t, u = self.sim["temperatura"], self.sim["umidita"]
+            a_mano = False
+        else:
+            t = self._aria(c, "current_temperature", S_TEMP)
+            u = self._aria(c, "current_humidity", S_UMIDITA)
+            atteso = self.attesi.get(entita)
+            # Un comando appena mandato può non essere ancora arrivato
+            in_viaggio = atteso is not None and not atteso["raggiunto"]
+            a_mano = time.time() < self.pause.get(entita, 0) or (
+                s.state not in (SPENTO, *NON_VALIDI)
+                and not in_viaggio
+                and (atteso or {}).get("modo") != s.state
+            )
+        return Stanza(
+            entita=entita,
+            nome=self._nome_stanza(entita),
+            watt=watt,
+            temperatura=t,
+            umidita=u,
+            modi=tuple(s.attributes.get("hvac_modes") or MODI_ESTIVI),
+            a_mano=a_mano,
+            persa=s.state in NON_VALIDI,
+        )
 
     def _leggi_elettro(self) -> float:
         self.attivi = []
@@ -307,7 +407,7 @@ class Gino(DataUpdateCoordinator[Esito]):
                     batt = (batt or 0) * (-1 if self.opt[C_BATT_INV] else 1)
                     casa = fv + rete + batt
             if casa is None:
-                base = self.opt[C_BASE] + elettro
+                base = self.opt[C_BASE] + elettro + self._altrui
                 self.avvisi.append("consumo di casa stimato, manca un sensore")
             else:
                 base = max(casa - clima_ora, 0)
@@ -323,7 +423,7 @@ class Gino(DataUpdateCoordinator[Esito]):
         if not temperature:
             self.avvisi.append("nessuna temperatura interna disponibile")
         esterna = self._temperatura(self.opt.get(C_ESTERNA))
-        if esterna is None:
+        if esterna is None and self.stagione_ora == INVERNO:
             self.avvisi.append("temperatura esterna assente: uso la resa a 7 °C")
         return Misure(
             prezzo_energia=self._atteso(C_PREZZO_ENERGIA),
@@ -337,23 +437,71 @@ class Gino(DataUpdateCoordinator[Esito]):
             minima_protetta=min(temperature) if temperature else None,
         )
 
+    # ---------- stagione ----------
+
+    def _aggiorna_stagione(self, adesso: float) -> None:
+        """In automatico segue la media di un giorno della temperatura esterna."""
+        if (esterna := self._temperatura(self.opt.get(C_ESTERNA))) is not None:
+            self.media_esterna = media_esterna(
+                self.media_esterna, esterna, adesso - self.media_quando
+            )
+            self.media_quando = adesso
+        elif not self.opt.get(C_ESTERNA):
+            self.media_esterna = None
+        nuova = self.stagione
+        if nuova == AUTOMATICA:
+            nuova = stagione(
+                self.stagione_ora, self.media_esterna, self.opt[C_ESTATE_DA], dt_util.now().month
+            )
+        if nuova != self.stagione_ora:
+            self.stagione_ora = nuova
+            self.memoria = Memoria()
+            self.applicato, self.pausa_fino, self.pause = None, 0.0, {}
+            self._campioni.clear()
+
+    @property
+    def estate(self) -> bool:
+        """Vero se Gino pensa a rinfrescare invece che a scaldare."""
+        return self.stagione_ora == ESTATE
+
     # ---------- ciclo principale ----------
 
     async def _async_update_data(self) -> Esito:
         async with self._lock:
             adesso = time.time()
             prima = self.memoria.decisione
+            stagione_prima = self.stagione_ora
+            self._aggiorna_stagione(adesso)
+            comanda = self.comanda and self.hass.is_running and adesso - self._avvio >= AVVIO
+            if comanda and self.estate:
+                # Prima della lettura: un clima toccato a mano va escluso dai conti
+                self._controlla_mani_estate(adesso)
             self.misure = self.leggi(adesso)
-            esito = decidi(self.misure, self.par, self.memoria, adesso)
+            if self.estate:
+                esito, self.voluti = decidi_estate(
+                    self.stanze, self.misure, self.par, self.par_estate, self.memoria, adesso
+                )
+            else:
+                esito, self.voluti = decidi(self.misure, self.par, self.memoria, adesso), {}
             self._conta_risparmio(esito, adesso)
-            if self.comanda and self.hass.is_running and adesso - self._avvio >= AVVIO:
+            if comanda and self.estate:
+                await self._applica_estate(adesso)
+            elif comanda:
                 await self._controlla_mani(adesso)
                 freddo = self.memoria.blocco_comfort and self._spento_da_me(self.opt[C_TERMOSTATO])
                 if adesso >= self.pausa_fino or freddo:
                     await self._applica(esito.decisione, adesso)
             self._ultimo = adesso
             self._store.async_delay_save(self.stato_da_salvare, 30)
-            if esito.decisione != prima and self.modalita != MOD_SPENTO and not self.simula:
+            # Dall'attesa del sole al riposo non cambia nulla in casa: non vale un annuncio
+            fermo = {esito.decisione, prima} <= {ATTESA, RIPOSO}
+            if (
+                esito.decisione != prima
+                and not fermo
+                and self.stagione_ora == stagione_prima
+                and self.modalita != MOD_SPENTO
+                and not self.simula
+            ):
                 self.config_entry.async_create_background_task(
                     self.hass, self._annuncia(esito.motivo), "gino_annuncia"
                 )
@@ -378,7 +526,7 @@ class Gino(DataUpdateCoordinator[Esito]):
     @property
     def in_pausa(self) -> bool:
         """Vero se qualcuno ha comandato a mano da poco."""
-        return self.comanda and time.time() < self.pausa_fino
+        return self.comanda and not self.estate and time.time() < self.pausa_fino
 
     def _conta_risparmio(self, e: Esito, adesso: float) -> None:
         oggi = dt_util.now().date().isoformat()
@@ -428,6 +576,47 @@ class Gino(DataUpdateCoordinator[Esito]):
                 if adesso - a["quando"] > self._attesa(a):
                     self.applicato = None  # riprova
 
+    def _controlla_mani_estate(self, adesso: float) -> None:
+        """Come d'inverno, ma chi è toccato a mano esce dal gioco da solo."""
+        for entita, a in list(self.attesi.items()):
+            if (s := self._stato(entita)) is None:
+                continue
+            if s.state == a["modo"]:
+                a["raggiunto"], a["tentativi"] = True, 0
+            elif a["raggiunto"]:
+                del self.attesi[entita]
+                if entita != self.opt[C_TERMOSTATO]:
+                    _LOGGER.info("%s cambiato a mano: non lo tocco", entita)
+                    self.pause[entita] = adesso + self.opt[C_PAUSA] * 60
+        self.pause = {k: v for k, v in self.pause.items() if v > adesso}
+
+    async def _applica_estate(self, adesso: float) -> None:
+        """Accende, cambia o spegne solo i clima che Gino può toccare."""
+        termostato = self.opt[C_TERMOSTATO]
+        comandi: list[tuple[str, str, float | None]] = []
+        if self._spento_da_me(termostato):
+            # Residuo dell'inverno: il termostato torna com'era e poi non lo guardo più
+            comandi.append((termostato, "heat", self.obiettivo))
+        for c in self.clima:
+            entita = c[S_ENTITA]
+            modo, suo = self.voluti.get(entita), self.attesi.get(entita, {}).get("modo")
+            if self._stato(entita) is None or time.time() < self.pause.get(entita, 0):
+                continue
+            if modo in MODI_ESTIVI:
+                gradi = self.opt[C_TEMP_ESTATE] if modo == FREDDO else None
+                comandi.append((entita, modo, gradi))
+            elif suo is not None and (suo != SPENTO or not self.attesi[entita]["raggiunto"]):
+                comandi.append((entita, SPENTO, None))
+        for entita, modo, gradi in comandi:
+            try:
+                await self._comando(entita, modo, gradi, adesso)
+            except (HomeAssistantError, ValueError) as err:
+                _LOGGER.warning("%s: comando non riuscito, riprovo: %s", entita, err)
+                self.avvisi.append(f"{entita}: comando non riuscito")
+        for entita, a in self.attesi.items():
+            if not a["raggiunto"] and a["tentativi"] >= TENTATIVI:
+                self.avvisi.append(f"{entita} non esegue i comandi")
+
     @staticmethod
     def _attesa(a: dict[str, Any]) -> float:
         return ASSESTAMENTO if a["tentativi"] < TENTATIVI else RIPROVA_LENTA
@@ -461,7 +650,7 @@ class Gino(DataUpdateCoordinator[Esito]):
                 for entita in clima:
                     s = self._stato(entita)
                     if (s and s.state in ("heat", "auto", "heat_cool") and decisione != RIPOSO) or (
-                        self.attesi.get(entita, {}).get("modo") == "heat"
+                        self.attesi.get(entita, {}).get("modo") in ("heat", *MODI_ESTIVI)
                     ):
                         await self._comando(entita, "off", None, adesso)
         except (HomeAssistantError, ValueError) as err:
@@ -506,6 +695,7 @@ class Gino(DataUpdateCoordinator[Esito]):
                 self.obiettivo,
                 [c[S_ENTITA] for c in self.clima if c[S_ENTITA] in self.attesi],
             )
+        await spegni_estivi(self.hass, self.attesi)
         self.attesi, self.applicato = {}, None
 
     # ---------- comandi dell'utente ----------
@@ -517,9 +707,15 @@ class Gino(DataUpdateCoordinator[Esito]):
             if nuova == MOD_SPENTO and self.modalita != MOD_SPENTO:
                 self.modalita_prima = self.modalita
             self.modalita = nuova
-            self.pausa_fino = 0.0
+            self.pausa_fino, self.pause = 0.0, {}
             if era and not self.comanda:
                 await self.async_lascia()
+        await self._dopo_modifica()
+
+    async def async_stagione(self, nuova: str) -> None:
+        """Automatica, inverno o estate."""
+        async with self._lock:
+            self.stagione = nuova
         await self._dopo_modifica()
 
     async def async_simula(self, attiva: bool) -> None:
@@ -558,6 +754,12 @@ class Gino(DataUpdateCoordinator[Esito]):
             "decisione": e.decisione,
             "motivo": e.motivo,
             "modalita": self.modalita,
+            "stagione": self.stagione_ora,
+            "stanze": [
+                {"nome": s.nome, "temperatura": s.temperatura, "umidita": s.umidita,
+                 "clima": "acceso a mano" if s.a_mano else self.voluti.get(s.entita)}
+                for s in self.stanze
+            ],
             "fotovoltaico_simulato": self.simula,
             "gino_comanda_davvero": self.comanda,
             "produzione_fv_W": round(m.fv),
@@ -576,6 +778,14 @@ class Gino(DataUpdateCoordinator[Esito]):
             "ore_caldaia_accesa_oggi": self.ore_caldaia(),
             "avvisi": self.avvisi,
         }
+
+    def umidita(self) -> list[tuple[str, float]]:
+        """L'umidità vicino a ogni clima, in tutte le stagioni."""
+        return [
+            (self._nome_stanza(c[S_ENTITA]), u)
+            for c in self.clima
+            if (u := self._aria(c, "current_humidity", S_UMIDITA)) is not None
+        ]
 
     def ore_caldaia(self) -> float | None:
         """Ore di caldaia accesa oggi, dal sensore scelto nelle impostazioni."""

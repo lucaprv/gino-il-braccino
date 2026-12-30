@@ -36,7 +36,8 @@
       "soglie_batteria": "La carica minima deve essere più bassa di quella che consideri piena.",
       "serve_ai": "Per il commento automatico scegli un agente AI.",
       "gia_presente": "Questo apparecchio c'è già.",
-      "serve_echo": "Per farlo parlare da solo scegli almeno un Echo."
+      "serve_echo": "Per farlo parlare da solo scegli almeno un Echo.",
+      "soglie_estate": "La temperatura a cui rinfrescare deve essere più bassa di quella da cui iniziare."
     },
     "step": {
       "init": {
@@ -46,6 +47,7 @@
           "prezzi": "Prezzi e rese",
           "comfort": "Termostato e comfort",
           "regole": "Regole di decisione",
+          "estate": "Estate",
           "consumi": "Consumi per i grafici",
           "voce": "Voce di Gino (AI)",
           "alexa": "Alexa",
@@ -122,6 +124,22 @@
           "tolleranza_rete": "Vale solo se hai scelto Solo sole e batteria."
         }
       },
+      "estate": {
+        "title": "Estate",
+        "description": "D'estate Gino rinfresca e deumidifica solo con il sole che avanza. I termosifoni restano fuori dal gioco.",
+        "data": {
+          "temp_max_estate": "Rinfresca da questa temperatura in su",
+          "temp_estate": "Temperatura a cui rinfrescare",
+          "umidita_max": "Deumidifica da questa umidità in su",
+          "sole_minimo": "Produzione minima del fotovoltaico",
+          "estate_da": "È estate quando la media di un giorno fuori arriva a"
+        },
+        "data_description": {
+          "umidita_max": "Smette 5 punti più in basso. Con 100 non deumidifica quasi mai.",
+          "sole_minimo": "Oltre a questa produzione deve avanzare abbastanza sole per il clima.",
+          "estate_da": "Vale con la stagione su Automatica. Torna inverno quando la media scende di 4 gradi."
+        }
+      },
       "voce": {
         "title": "Voce di Gino (AI)",
         "data": {
@@ -185,10 +203,14 @@
           "data": {
             "entita": "Climatizzatore",
             "sensore_potenza": "Sensore di potenza",
-            "watt": "Potenza media mentre scalda"
+            "watt": "Potenza media mentre lavora",
+            "sensore_temperatura": "Sensore di temperatura della stanza",
+            "sensore_umidita": "Sensore di umidità della stanza",
+            "sensori_prima_del_clima": "Fidati prima di questi sensori"
           },
           "data_description": {
-            "watt": "Usata quando il sensore di potenza manca o il clima è spento."
+            "watt": "Usata quando il sensore di potenza manca o il clima è spento.",
+            "sensori_prima_del_clima": "Spento: conta la lettura del climatizzatore e i sensori servono solo se manca. Acceso: il contrario."
           }
         },
         "reconfigure": {
@@ -196,10 +218,14 @@
           "data": {
             "entita": "Climatizzatore",
             "sensore_potenza": "Sensore di potenza",
-            "watt": "Potenza media mentre scalda"
+            "watt": "Potenza media mentre lavora",
+            "sensore_temperatura": "Sensore di temperatura della stanza",
+            "sensore_umidita": "Sensore di umidità della stanza",
+            "sensori_prima_del_clima": "Fidati prima di questi sensori"
           },
           "data_description": {
-            "watt": "Usata quando il sensore di potenza manca o il clima è spento."
+            "watt": "Usata quando il sensore di potenza manca o il clima è spento.",
+            "sensori_prima_del_clima": "Spento: conta la lettura del climatizzatore e i sensori servono solo se manca. Acceso: il contrario."
           }
         }
       },
@@ -285,7 +311,10 @@
         "state": {
           "termosifoni": "Termosifoni",
           "climatizzatori": "Climatizzatori",
-          "riposo": "Riposo"
+          "riposo": "Riposo",
+          "raffresca": "Rinfresca",
+          "deumidifica": "Deumidifica",
+          "attesa": "Aspetta il sole"
         }
       },
       "motivo": {
@@ -327,6 +356,14 @@
           "consiglia": "Consiglia",
           "automatico": "Automatico"
         }
+      },
+      "stagione": {
+        "name": "Stagione",
+        "state": {
+          "automatica": "Automatica",
+          "inverno": "Inverno",
+          "estate": "Estate"
+        }
       }
     },
     "switch": {
@@ -354,6 +391,12 @@
       },
       "sim_soc": {
         "name": "Simulazione batteria"
+      },
+      "sim_temperatura": {
+        "name": "Simulazione temperatura estiva"
+      },
+      "sim_umidita": {
+        "name": "Simulazione umidità estiva"
       }
     },
     "conversation": {

@@ -1,7 +1,7 @@
 {
   "entity": {
     "sensor": {
-      "decisione": {"default": "mdi:home-thermometer", "state": {"termosifoni": "mdi:radiator", "climatizzatori": "mdi:air-conditioner", "riposo": "mdi:sleep"}},
+      "decisione": {"default": "mdi:home-thermometer", "state": {"termosifoni": "mdi:radiator", "climatizzatori": "mdi:air-conditioner", "riposo": "mdi:sleep", "raffresca": "mdi:snowflake", "deumidifica": "mdi:water-percent", "attesa": "mdi:weather-partly-cloudy"}},
       "motivo": {"default": "mdi:comment-question-outline"},
       "commento": {"default": "mdi:account-voice"},
       "risparmio_ora": {"default": "mdi:piggy-bank-outline"},
@@ -12,7 +12,7 @@
       "risparmio_oggi": {"default": "mdi:piggy-bank"},
       "risparmio_totale": {"default": "mdi:piggy-bank"}
     },
-    "select": {"modalita": {"default": "mdi:account-cash"}},
+    "select": {"modalita": {"default": "mdi:account-cash"}, "stagione": {"default": "mdi:sun-snowflake-variant"}},
     "conversation": {"conversazione": {"default": "mdi:account-voice"}},
     "switch": {"acceso": {"default": "mdi:power"}, "simula": {"default": "mdi:test-tube"}},
     "button": {"commenta": {"default": "mdi:account-voice"}}

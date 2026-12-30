@@ -11,6 +11,7 @@ import unicodedata
 from homeassistant.util import dt as dt_util
 
 from .const import C_CASA, C_FV, MOD_AUTOMATICO, MOD_SPENTO, S_NOME, S_WATT, WATT_ELETTRO
+from .estate import ATTESA, DEUMIDIFICA, RAFFRESCA
 from .motore import CLIMATIZZATORI, RIPOSO, TERMOSIFONI, num
 
 if TYPE_CHECKING:
@@ -39,6 +40,7 @@ ESEMPI = (
     "Perché hai scelto così?",
     "Quanto ho risparmiato?",
     "Che temperatura c'è?",
+    "Com'è l'umidità in casa?",
 )
 # "stato" da solo può essere anche "quanto è stato consumato"
 STATO = (
@@ -47,7 +49,7 @@ STATO = (
     r"\bnovita\b|tutto (bene|ok|a posto)|che (mi )?(dici|racconti)"
 )
 # Se la frase nomina una di queste cose, la domanda è su quella e non generica
-PRECISO = rf"batteri|fotovoltaic|pannell|temperatur|risparmi|\bieri\b|settiman|\bmese\b|{'|'.join(APPARECCHI)}"
+PRECISO = rf"batteri|fotovoltaic|pannell|temperatur|umid|risparmi|\bieri\b|settiman|\bmese\b|{'|'.join(APPARECCHI)}"
 CONSIGLIO = (
     r"consigl|sugger|\bcome\b.*(risparmiare|spendere|consumare)|"
     r"(spendere|consumare|pagare) (di )?meno|posso risparmiare|cosa (devo|dovrei|posso) fare|cosa faccio"
@@ -134,7 +136,9 @@ async def async_risposta(gino: Gino, domanda: str) -> str | None:
         return _sole(gino)
     if passato or dice(rf"consum|{LUCE}") or (dice(GAS) and dice(r"quant|\bore\b|oggi")):
         return await _consumi(gino, q)
-    if dice(r"temperatur|gradi|fredd|\bcaldo\b"):
+    if dice(r"umid|\bafa\b|rinfresc|raffresc|raffredd"):
+        return _umidita(gino)
+    if dice(r"temperatur|gradi|fredd|fresc|\bcaldo\b"):
         return _temperatura(gino)
     if dice(rf"\bclima\b|climatizz|condizionator|pompa di calore|scaldare|{GAS}"):
         return _perche(gino)
@@ -170,6 +174,8 @@ def non_capito(gino: Gino) -> str:
 def _scelta(gino: Gino) -> str:
     """La decisione di adesso, in una frase."""
     d, comanda = gino.data.decisione, gino.comanda
+    if gino.estate:
+        return _scelta_estate(gino)
     if d == RIPOSO:
         return _scegli(gino, "scelta", (
             "Fuori si sta bene: non serve scaldare.",
@@ -191,11 +197,44 @@ def _scelta(gino: Gino) -> str:
     ))
 
 
+def _scelta_estate(gino: Gino) -> str:
+    d, comanda = gino.data.decisione, gino.comanda
+    if d in (RAFFRESCA, DEUMIDIFICA):
+        cosa = "rinfresco" if d == RAFFRESCA else "tolgo un po' di umidità"
+        farei = "rinfrescherei" if d == RAFFRESCA else "toglierei un po' di umidità"
+        return _scegli(gino, "scelta", (
+            f"Adesso {cosa}.",
+            f"In questo momento {cosa}.",
+        ) if comanda else (
+            f"Fosse per me, adesso {farei}.",
+            f"Se decidessi io, in questo momento {farei}.",
+        ))
+    if d == ATTESA:
+        return _scegli(gino, "scelta", (
+            "Un po' d'aria migliore servirebbe, ma aspetto il sole.",
+            "Per rinfrescare aspetto che il sole basti: la rete costa.",
+        ))
+    return _scegli(gino, "scelta", (
+        "In casa si sta bene: non serve rinfrescare.",
+        "Niente clima adesso: l'aria va bene così, e costa zero.",
+    ))
+
+
+def _umidita(gino: Gino) -> str:
+    """Umidità delle stanze e, d'estate, cosa ne penso."""
+    if gino.estate:
+        return f"{_finto(gino)}{gino.data.motivo}"
+    voci = [f"{n} {num(u, 0)}%" for n, u in gino.umidita()]
+    if not voci:
+        return "Non ho un sensore di umidità da leggere."
+    return f"Umidità in casa: {', '.join(voci)}. Per deumidificare con il sole serve la stagione estate."
+
+
 def resoconto(gino: Gino) -> str:
     """Come va la casa: la scelta di adesso e due notizie, ogni volta diverse."""
     m, e, voci = gino.misure, gino.data, {}
     ore, gas = gino.ore_caldaia(), m.prezzo_gas_ora
-    if ore is not None and gas:
+    if ore is not None and gas and not (gino.estate and ore < 0.05):
         euro = f"{num(ore * gas)} €"
         voci["caldaia"] = (
             "Oggi la caldaia non è ancora partita, e il portafoglio ringrazia."
@@ -206,7 +245,7 @@ def resoconto(gino: Gino) -> str:
                 f"La caldaia oggi si è già mangiata circa {euro} in {num(ore, 1)} ore.",
             ))
         )
-    if m.minima_protetta is not None:
+    if m.minima_protetta is not None or gino.estate:
         voci["temperatura"] = _temperatura(gino)
     if _ha_fv(gino):
         voci["sole"] = _sole(gino, False)
@@ -228,7 +267,13 @@ def resoconto(gino: Gino) -> str:
 def _consiglio(gino: Gino) -> str:
     """Consigli per spendere meno, presi dai numeri di adesso."""
     m, e, voci = gino.misure, gino.data, {}
-    if m.minima_protetta is not None and m.minima_protetta - m.obiettivo >= 0.3:
+    if gino.estate:
+        voci["scelta"] = _scelta(gino)
+        voci["gradi"] = (
+            f"D'estate rinfresco fino a {num(gino.par_estate.temp_voluta, 1)} °C: un grado in più "
+            "si sopporta e consuma meno."
+        )
+    elif m.minima_protetta is not None and m.minima_protetta - m.obiettivo >= 0.3:
         voci["gradi"] = (
             f"In casa ci sono {num(m.minima_protetta, 1)} °C e tu ne vuoi "
             f"{num(m.obiettivo, 1)}: puoi lasciare riposare il riscaldamento."
@@ -300,6 +345,13 @@ def _perche(gino: Gino) -> str:
 
 def _costo_caldo(gino: Gino) -> str:
     e = gino.data
+    if gino.estate:
+        if e.decisione in (RAFFRESCA, DEUMIDIFICA) and e.costo_clima is not None:
+            return (
+                f"{_finto(gino)}È estate e non scaldo. Tenere acceso il clima adesso costa circa "
+                f"{num(e.costo_clima)} € l'ora."
+            )
+        return "È estate: non scaldo nulla, quindi adesso il conto è zero."
     if e.costo_clima is None or e.costo_gas is None:
         return "Non posso fare il conto: mi manca il prezzo del gas o dell'energia."
     clima, gas = f"{num(e.costo_clima)} €", f"{num(e.costo_gas)} €"
@@ -362,9 +414,13 @@ def _elettrodomestico(gino: Gino, chiave: str) -> str:
         )
 
     # I clima contano solo se sono davvero loro a scaldare
-    clima = e.decisione == CLIMATIZZATORI and gino.comanda
-    sole = max(m.fv - m.consumo_base - (m.potenza_clima if clima else 0), 0)
-    scoperto = max(m.consumo_base + (m.potenza_clima if clima else 0) - m.fv, 0)
+    clima = 0.0
+    if gino.comanda and gino.estate:
+        clima = e.da_fv + e.da_batteria + e.da_rete
+    elif gino.comanda and e.decisione == CLIMATIZZATORI:
+        clima = m.potenza_clima
+    sole = max(m.fv - m.consumo_base - clima, 0)
+    scoperto = max(m.consumo_base + clima - m.fv, 0)
     carica = m.soc is not None and m.soc > p.soc_min
     batteria = max(p.scarica_max - scoperto, 0) if carica else 0
     testo = _finto(gino)
@@ -437,6 +493,17 @@ def _sole(gino: Gino, avvisa: bool = True) -> str:
 
 def _temperatura(gino: Gino) -> str:
     m = gino.misure
+    if gino.estate:
+        voci = [
+            f"{s.nome} {num(s.temperatura, 1)} °C" for s in gino.stanze if s.temperatura is not None
+        ]
+        fuori = "" if m.esterna is None else f" Fuori ci sono {num(m.esterna, 1)} °C."
+        if not voci:
+            return f"Non ho una temperatura di casa.{fuori}"
+        return (
+            f"In casa: {', '.join(voci)}. Rinfresco da {num(gino.par_estate.temp_max, 1)} °C "
+            f"in su, se c'è sole.{fuori}"
+        )
     dentro = (
         "Non ho una temperatura di casa"
         if m.minima_protetta is None

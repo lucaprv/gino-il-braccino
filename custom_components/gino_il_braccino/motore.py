@@ -58,6 +58,8 @@ class Memoria:
     decisione: str = TERMOSIFONI
     dal: float = 0.0
     blocco_comfort: bool = False
+    # In estate: climatizzatore -> [modo voluto, da quando]
+    stanze: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -161,10 +163,33 @@ def conti(m: Misure, p: Parametri) -> Esito:
     )
 
 
+def conti_energia(m: Misure, p: Parametri, domanda: float) -> Esito:
+    """Da dove arriva l'energia dei clima e quanto costa, senza confronto col gas."""
+    base, fv = max(m.consumo_base, 0), max(m.fv, 0)
+    surplus, scoperto = max(fv - base, 0), max(base - fv, 0)
+    batteria = p.scarica_max if m.soc is not None and m.soc > p.soc_min else 0.0
+    da_fv = min(domanda, surplus)
+    da_batt = min(domanda - da_fv, max(batteria - scoperto, 0))
+    da_rete = domanda - da_fv - da_batt
+    costo = None
+    if m.prezzo_energia is not None:
+        costo = (da_fv * p.prezzo_immissione + (da_batt + da_rete) * m.prezzo_energia) / 1000
+    return Esito(
+        decisione=RIPOSO,
+        motivo="",
+        costo_clima=costo,
+        da_fv=da_fv,
+        da_batteria=da_batt,
+        da_rete=da_rete,
+        prelievo_totale=max(scoperto - batteria, 0) + da_rete,
+        surplus=surplus,
+    )
+
+
 def decidi(m: Misure, p: Parametri, mem: Memoria, adesso: float) -> Esito:
     """Sceglie chi scalda la casa e aggiorna la memoria."""
     if not m.prezzo_energia or not m.prezzo_gas_ora:
-        return _fissa(
+        return segna(
             Esito(TERMOSIFONI, "Mi mancano i prezzi di gas o energia: resto sui termosifoni."),
             mem,
             adesso,
@@ -179,7 +204,7 @@ def decidi(m: Misure, p: Parametri, mem: Memoria, adesso: float) -> Esito:
     if m.esterna is not None and m.esterna >= soglia:
         e.decisione = RIPOSO
         e.motivo = f"Fuori ci sono {num(m.esterna, 1)} °C: non serve scaldare."
-        return _fissa(e, mem, adesso)
+        return segna(e, mem, adesso)
 
     # Salvagente comfort: i clima hanno avuto il loro tempo e la casa resta fredda
     if m.minima_protetta is None:
@@ -210,7 +235,7 @@ def decidi(m: Misure, p: Parametri, mem: Memoria, adesso: float) -> Esito:
         )
     if blocco:
         e.decisione, e.motivo = TERMOSIFONI, blocco
-        return _fissa(e, mem, adesso)
+        return segna(e, mem, adesso)
 
     costi = (
         f"clima {num(e.costo_clima)} €/h, stesso calore a gas {num(e.costo_gas)} €/h"
@@ -244,10 +269,11 @@ def decidi(m: Misure, p: Parametri, mem: Memoria, adesso: float) -> Esito:
         )
         e.decisione = mem.decisione
         return e
-    return _fissa(e, mem, adesso)
+    return segna(e, mem, adesso)
 
 
-def _fissa(e: Esito, mem: Memoria, adesso: float) -> Esito:
+def segna(e: Esito, mem: Memoria, adesso: float) -> Esito:
+    """Ricorda la decisione e da quando vale."""
     if e.decisione != mem.decisione or not mem.dal:
         mem.decisione = e.decisione
         mem.dal = adesso

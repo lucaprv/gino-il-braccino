@@ -1,4 +1,4 @@
-"""Gino il Braccino: decide se scaldare casa con i clima o con i termosifoni."""
+"""Gino il Braccino: sceglie come scaldare e rinfrescare casa spendendo meno."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import C_BARRA, C_TERMOSTATO, DOMAIN, PRIMA_DELLA_0_5, S_ENTITA, SUB_CLIMA
-from .coordinator import Gino, GinoEntry, archivio, riaccendi_termosifoni
+from .coordinator import Gino, GinoEntry, archivio, riaccendi_termosifoni, spegni_estivi
 from .pagina import async_mostra_pagina, async_prepara_pagina, togli_pagina
 from .voce import async_ascolta
 
@@ -92,6 +92,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: GinoEntry) -> None:
     attesi = dati.get("attesi", {})
     termostato = entry.options.get(C_TERMOSTATO)
     try:
+        await spegni_estivi(hass, attesi)
         if attesi.get(termostato, {}).get("modo") == "off":
             clima = [
                 s.data[S_ENTITA]

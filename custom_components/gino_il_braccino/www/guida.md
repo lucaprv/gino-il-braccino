@@ -1,6 +1,6 @@
 # Guida di Gino
 
-Gino guarda quanto costa scaldare casa in ogni momento e sceglie tra climatizzatori e termosifoni. È tirchio, ma non ti lascia al freddo: prima viene il caldo, poi il risparmio.
+Gino guarda quanto costa scaldare casa in ogni momento e sceglie tra climatizzatori e termosifoni. D'estate rinfresca e deumidifica quando avanza il sole. È tirchio, ma non ti lascia al freddo: prima viene il caldo, poi il risparmio.
 
 ## Per cominciare
 
@@ -21,13 +21,13 @@ Con il fotovoltaico simulato acceso Gino non comanda mai, nemmeno in Automatico:
 
 ## Le facce di Gino
 
-- **Sorride**: i climatizzatori vanno quasi tutti con sole e batteria.
+- **Sorride**: i climatizzatori vanno quasi tutti con sole e batteria, d'inverno come d'estate.
 - **Fa l'occhiolino**: convengono i climatizzatori, anche se una parte dell'energia arriva dalla rete.
-- **Attento**: per ora convengono i termosifoni.
+- **Attento**: per ora convengono i termosifoni, oppure d'estate sta aspettando il sole.
 - **Preoccupato**: c'è qualcosa da controllare, oppure stai consumando più del solito.
-- **Dorme**: è spento, oppure fuori fa abbastanza caldo da non dover scaldare.
+- **Dorme**: è spento, oppure in casa si sta bene così.
 
-## Come decide
+## Come decide d'inverno
 
 Ogni minuto Gino fa questi passaggi:
 
@@ -40,6 +40,34 @@ Con **Solo sole e batteria** i climatizzatori restano spenti se serve prelevare 
 
 L'energia della batteria non è sempre gratis: più è scarica, più Gino la considera cara, perché la sera andrebbe ricomprata.
 
+## Cosa fa d'estate
+
+D'estate Gino lascia stare i termosifoni e guarda ogni climatizzatore per conto suo.
+
+1. Legge temperatura e umidità di ogni stanza.
+2. Se fa troppo caldo, da 26 °C in su, vuole **rinfrescare** fino a 25 °C. Se la temperatura va bene ma l'umidità è almeno 65%, vuole **deumidificare** e smette a 60%.
+3. Accende solo se il fotovoltaico produce almeno 1500 W e se, tolti i consumi della casa, avanza abbastanza sole per quel climatizzatore. Se basta per uno solo, comincia dalla stanza più calda.
+4. Quando il sole non basta più spegne i climatizzatori che ha acceso lui. La batteria la lascia per la sera.
+
+Quelli che accendi tu non li tocca. Se cambi o spegni a mano uno dei suoi, lo lascia stare per 2 ore e continua con gli altri. Il tempo minimo di 30 minuti vale per ogni climatizzatore, quindi con una nuvola lunga può restare acceso ancora un po'. Se la rete supera il limite impostato, invece, spegne subito.
+
+Le soglie sono in Impostazioni, Estate.
+
+### Estate o inverno
+
+In Comandi trovi **Stagione**:
+
+- **Automatica**: Gino fa la media di circa un giorno della temperatura esterna. Da 20 °C in su è estate, e torna inverno quando la media scende a 16 °C. Così una giornata strana non cambia nulla. Se manca la temperatura esterna, per lui è estate da giugno a settembre.
+- **Inverno** o **Estate**: decidi tu, e resta così finché non la cambi.
+
+### I sensori delle stanze
+
+Di norma Gino legge temperatura e umidità dal climatizzatore. Puoi aggiungere un sensore della stanza per ogni climatizzatore, da **Aggiungi o modifica apparecchi**. Serve quando il climatizzatore non dà quella misura. Se vuoi che conti prima il sensore, accendi **Fidati prima di questi sensori**.
+
+### Provarlo d'inverno
+
+Metti Stagione su Estate e accendi il fotovoltaico simulato: compaiono anche i cursori di temperatura e umidità. Gino non comanda nulla. Alla fine rimetti Stagione su Automatica.
+
 ## Cosa fa per non darti fastidio
 
 I valori qui sotto sono quelli di partenza. Li puoi cambiare in Impostazioni.
@@ -48,14 +76,15 @@ I valori qui sotto sono quelli di partenza. Li puoi cambiare in Impostazioni.
 - Se dopo un'ora di climatizzatori la casa è più di 1,5 °C sotto la temperatura desiderata, torna ai termosifoni.
 - Non usa i climatizzatori se il prelievo dalla rete supererebbe il limite impostato, all'inizio 3 kW. Metti quello del tuo contratto.
 - Spegne il termostato solo quando almeno un climatizzatore è davvero partito.
-- Se cambi qualcosa a mano, si ferma per 2 ore.
-- Quando lo spegni o lo rimetti su Consiglia, riaccende i termosifoni che aveva spento.
+- Se d'inverno cambi qualcosa a mano, si ferma per 2 ore.
+- Quando lo spegni o lo rimetti su Consiglia, riaccende i termosifoni che aveva spento. D'estate spegne i climatizzatori che aveva acceso.
 
 ## Leggere la pagina
 
 - **Un'ora di caldo, adesso**: confronta il costo dei climatizzatori con quello dello stesso calore a gas. Il risparmio si conta solo in Automatico, mentre i climatizzatori scaldano.
+- **L'aria nelle stanze**: d'estate prende il posto della scheda qui sopra, con temperatura, umidità e scelta per ogni climatizzatore.
 - **La casa**: sole, consumi, batteria, caldaia e temperature. I valori finti sono segnati con (finto).
-- **Comandi**: modalità, temperatura e prezzi. I prezzi sono quelli delle entità scelte: se li cambi qui cambiano ovunque.
+- **Comandi**: modalità, stagione, temperatura e prezzi. I prezzi sono quelli delle entità scelte: se li cambi qui cambiano ovunque.
 - **Chiedi a Gino**: scrivi una domanda o tocca una di quelle pronte.
 
 Nei grafici puoi toccare o passare sopra un punto per leggere il valore, oppure aprire la tabella. I consumi elettrici arrivano dal contatore, di solito con uno o due giorni di ritardo. Gli euro dei giorni passati sono calcolati con il prezzo di oggi, quindi non coincidono con la bolletta.
@@ -70,7 +99,7 @@ A voce Gino risponde, ma non accende e non spegne nulla. Non serve un'intelligen
 - Perché hai scelto i termosifoni?
 - Quanto ho risparmiato?
 - Quanta batteria c'è? Quanto produce il fotovoltaico?
-- Che temperatura c'è in casa?
+- Che temperatura c'è in casa? Che umidità c'è?
 - Cosa c'è acceso?
 - Come va? Cosa sai fare?
 - Dammi lo stato della casa. Come posso risparmiare?
@@ -102,6 +131,7 @@ Gino può anche avvisarti da solo quando cambia decisione. Scegli gli Echo e le 
 - **Prezzi e rese**: da dove leggere i prezzi, il calore medio della caldaia e la resa dei climatizzatori. La resa giusta è nella loro scheda tecnica: quella di partenza è una stima.
 - **Termostato e comfort**: quale termostato comandare e quanto può scendere la temperatura.
 - **Regole di decisione**: quando usare i climatizzatori, attese e limiti.
+- **Estate**: quando rinfrescare e deumidificare, e quanto sole serve.
 - **Consumi per i grafici**: le fonti dei grafici giornalieri.
 - **Voce di Gino (AI)**: facoltativo, l'agente che risponde alle domande che Gino non conosce, per esempio Claude, ChatGPT o Gemini.
 - **Alexa**: da quali Echo puoi chiamarlo e da quali ti avvisa.
@@ -126,6 +156,7 @@ Per farlo tornare nella barra usa la stessa opzione, dalla pagina oppure da **Co
 
 - **Gino non accende nulla**: controlla che sia in Automatico, che il fotovoltaico simulato sia spento e che non sia in pausa. Lo stato è scritto sotto i comandi.
 - **Resta sempre sui termosifoni**: leggi il motivo sotto la faccia. Di solito manca sole o batteria, oppure non è ancora passato il tempo minimo.
+- **Fa caldo e non rinfresca**: leggi il motivo sotto la faccia e controlla che Stagione sia estate. Se non vuoi aspettare il sole, accendi il climatizzatore a mano: Gino non lo spegne.
 - **Sono in casa e ho freddo**: alza la temperatura desiderata, oppure metti Gino su Spento e usa il termostato.
 - **Un apparecchio non esegue i comandi**: provalo dalla sua scheda in Home Assistant. Se non risponde nemmeno lì, il problema è il suo collegamento.
 - **I grafici sono vuoti**: controlla Impostazioni, Consumi per i grafici. Quelli delle ultime 24 ore si riempiono col passare del tempo.

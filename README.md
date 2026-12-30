@@ -1,6 +1,6 @@
 # Gino il Braccino
 
-**L'assistente tirchio per Home Assistant.** Hai i climatizzatori, i termosifoni a gas e magari il fotovoltaico. Quale conviene accendere cambia di ora in ora, ma chi ha voglia di fare i conti tutto il giorno? Gino sì. Guarda sole, batteria, consumi e prezzi, sceglie come scaldare casa e ti spiega perché. È tirchio, ma non ti lascia al freddo.
+**L'assistente tirchio per Home Assistant.** Hai i climatizzatori, i termosifoni a gas e magari il fotovoltaico. Quale conviene accendere cambia di ora in ora, ma chi ha voglia di fare i conti tutto il giorno? Gino sì. Guarda sole, batteria, consumi e prezzi, sceglie come scaldare casa e ti spiega perché. D'estate la rinfresca con il sole che avanza. È tirchio, ma non ti lascia al freddo.
 
 ![La pagina di Gino: convengono i climatizzatori](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/pagina.png)
 
@@ -11,6 +11,7 @@
 - **Confronta i costi ogni minuto.** Calcola quanto costa un'ora di caldo con i climatizzatori e quanto costa lo stesso calore a gas.
 - **Usa prima il sole.** Toglie dalla produzione quello che consuma la casa, elettrodomestici compresi, poi considera la batteria e per ultima la rete.
 - **Segue la tua regola.** In partenza usa i climatizzatori solo con sole e batteria, senza prelevare dalla rete. Se preferisci, puoi fargli contare soltanto il costo.
+- **D'estate rinfresca gratis, o quasi.** Legge temperatura e umidità di ogni stanza e accende i climatizzatori, per rinfrescare o deumidificare, solo quando il fotovoltaico produce abbastanza.
 - **Consiglia o comanda.** All'inizio dice solo cosa farebbe. Quando ti fidi, in Automatico accende e spegne climatizzatori e termostato.
 - **Protegge il comfort.** Se i climatizzatori non bastano torna ai termosifoni, e se cambi qualcosa a mano si fa da parte per un po'.
 - **Risponde alle domande**, scritte o a voce, da Home Assistant e da Alexa. Non serve un abbonamento a un'intelligenza artificiale.
@@ -23,6 +24,12 @@
 Basta uno sguardo per capire come va. Sotto la faccia trovi il motivo della scelta, con i numeri.
 
 ![Gino consiglia i termosifoni, con il tema scuro](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/termosifoni.png)
+
+## D'estate paga il sole
+
+Fa troppo caldo, o l'aria è troppo umida? Gino aspetta che avanzi sole e poi accende, stanza per stanza. Quando il sole cala spegne quelli che ha acceso lui. I tuoi non li tocca.
+
+![Gino d'estate: rinfresca il soggiorno e deumidifica la camera](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/estate.png)
 
 ## I conti, giorno per giorno
 
@@ -106,7 +113,7 @@ L'interruttore **Acceso** (`switch.gino_il_braccino_acceso`, nella scheda dell'i
 
 Finché l'interruttore **Fotovoltaico simulato** è acceso Gino non comanda nulla, nemmeno in Automatico: un sole finto non deve accendere climatizzatori veri. All'inizio è acceso. Per provarlo, sposta i cursori di produzione, consumo casa e batteria e guarda come cambiano Decisione e Motivo: in simulazione la risposta è immediata, senza il tempo minimo tra un cambio e l'altro.
 
-## Come decide
+## Come decide d'inverno
 
 Ogni minuto:
 
@@ -126,10 +133,27 @@ Le protezioni:
 
 Se Home Assistant stesso si ferma mentre il termostato è spento, nessuno lo riaccende: in quel caso va fatto a mano.
 
+## Come decide d'estate
+
+Ogni climatizzatore viene valutato da solo, con la temperatura e l'umidità che trasmette o con un sensore della stanza.
+
+| | Inizia | Smette |
+| --- | --- | --- |
+| Rinfresca (`cool`) | da 26 °C | a 25 °C |
+| Deumidifica (`dry`) | da 65% di umidità, se la stanza è almeno a 23 °C | a 60%, o sotto i 22 °C |
+
+- Accende solo se il fotovoltaico produce almeno 1500 W e se il sole che avanza copre il consumo di quel climatizzatore. La batteria non viene usata per rinfrescare.
+- Con sole per un solo climatizzatore, parte la stanza più calda.
+- Se il sole non basta più, spegne quelli che ha acceso, rispettando il tempo minimo tra un cambio e l'altro. Oltre il limite di prelievo spegne subito.
+- I climatizzatori accesi a mano non vengono toccati. Quello che cambi a mano resta tuo per 2 ore, o finché è acceso.
+- I termosifoni non c'entrano: il termostato resta com'è.
+
+La stagione si sceglie con `select.gino_il_braccino_stagione` o dalla pagina. **Automatica** segue la media di circa un giorno della temperatura esterna: estate da 20 °C, inverno sotto i 16 °C. **Inverno** ed **Estate** la fissano a mano. Tutte le soglie sono in Configura > Estate.
+
 ## Impostazioni
 
-- **Configura**: fotovoltaico e batteria, prezzi e rese, comfort, regole, consumi per i grafici, voce AI, Alexa, pagina e barra laterale. Le stesse schede sono nella pagina di Gino.
-- **Aggiungi climatizzatore**: uno alla volta, con sensore di potenza e consumo medio.
+- **Configura**: fotovoltaico e batteria, prezzi e rese, comfort, regole, estate, consumi per i grafici, voce AI, Alexa, pagina e barra laterale. Le stesse schede sono nella pagina di Gino.
+- **Aggiungi climatizzatore**: uno alla volta, con sensore di potenza, consumo medio e, se vuoi, sensori di temperatura e umidità della stanza.
 - **Aggiungi elettrodomestico**: un sensore di stato oppure una presa che misura i watt.
 
 La pagina **Gino** nel menu laterale mostra consigli, grafici, impostazioni e una [guida](custom_components/gino_il_braccino/www/guida.md). Si può togliere dalla barra: resta raggiungibile da **Visita** nel suo dispositivo, oppure all'indirizzo `/gino`.
@@ -159,8 +183,8 @@ Questi valori di partenza sono stime, da adattare al tuo impianto: resa dei clim
 
 ## Limiti di questa versione
 
-- Gestisce solo il riscaldamento, non il raffrescamento estivo.
-- Accende tutti i climatizzatori configurati o nessuno.
+- D'inverno accende tutti i climatizzatori configurati o nessuno.
+- D'estate non conta un risparmio in euro.
 - Non usa ancora le previsioni del sole.
 
 ## Per chi sviluppa

@@ -13,9 +13,9 @@ const data = (t) => new Date(t).toLocaleDateString("it-IT", { day: "numeric", mo
 const CSS = `
 :host{display:block;color-scheme:light;min-height:100%;background:var(--primary-background-color);color:var(--primary-text-color);
  --carta:var(--ha-card-background,var(--card-background-color,#fff));--testo2:var(--secondary-text-color);
- --bordo:var(--divider-color);--luce:#257de0;--gas:#f47230;--sole:#f2a600;--fermo:#8b9096;
+ --bordo:var(--divider-color);--luce:#257de0;--gas:#f47230;--sole:#f2a600;--secco:#c2408f;--fermo:#8b9096;
  font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);font-size:16px;line-height:1.45}
-:host([scuro]){color-scheme:dark;--luce:#338ced;--gas:#e76624;--sole:#d28e05}
+:host([scuro]){color-scheme:dark;--luce:#338ced;--gas:#e76624;--sole:#d28e05;--secco:#cf559d}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 header{display:flex;align-items:center;gap:4px;padding:8px 12px;border-bottom:1px solid var(--bordo)}
@@ -161,27 +161,28 @@ class GinoPagina extends HTMLElement {
 <section id="adesso" inert>
   <div class="gino"><div class="faccia">${disegnaGino("attento")}</div><div><span class="finto" id="finto" hidden>Dati del fotovoltaico simulati</span>
     <p class="titolo" aria-live="polite">Un attimo, faccio due conti…</p><ul class="consigli"></ul></div></div>
-  <div class="carta"><h2>Un'ora di caldo, adesso</h2><p class="nota">Quanto costa lo stesso calore coi clima e col gas.</p><div class="numeri" id="costi"></div></div>
+  <div class="carta"><h2 id="t-costi">Un'ora di caldo, adesso</h2><p class="nota" id="nota-costi"></p><div class="numeri" id="costi"></div></div>
   <div class="carta"><h2>La casa</h2><p class="nota" id="nota-casa"></p><div class="numeri" id="casa"></div></div>
   <div class="carta"><h2>Comandi</h2><div class="riga">
     <div><label>Modalità</label><div class="modi">${[["spento", "Spento"], ["consiglia", "Consiglia"], ["automatico", "Automatico"]]
       .map(([k, n]) => `<button data-modo="${k}">${n}</button>`).join("")}</div></div>
-    <label>Temperatura desiderata (°C)<input type="number" id="obiettivo" min="16" max="25" step="0.5"></label>
+    <label>Stagione<select id="stagione"><option value="automatica">Automatica</option><option value="inverno">Inverno</option><option value="estate">Estate</option></select></label>
+    <label id="l-obiettivo">Temperatura desiderata (°C)<input type="number" id="obiettivo" min="16" max="25" step="0.5"></label>
     <label>Prezzo energia (€/kWh)<input type="number" id="p-energia" min="0" step="0.001"></label>
     <label>Costo gas (€ per ora di caldaia)<input type="number" id="p-gas" min="0" step="0.01"></label>
   </div><p class="nota" id="nota-comandi" style="margin:10px 0 0"></p></div>
   <div class="carta"><h2>Fotovoltaico simulato</h2>
     <label class="spunta"><input type="checkbox" id="simula"> Usa valori finti per provare Gino</label>
     <p class="nota">Finché è acceso, Gino non comanda gli apparecchi.</p>
-    <div class="riga" id="cursori">${[["sim_fv", "Produzione", 10000, 50], ["sim_casa", "Consumo casa", 10000, 50], ["sim_soc", "Batteria", 100, 1]]
-      .map(([k, n, m, p]) => `<label>${n}: <b data-val="${k}"></b><input type="range" data-sim="${k}" min="0" max="${m}" step="${p}"></label>`).join("")}</div></div>
+    <div class="riga" id="cursori">${[["sim_fv", "Produzione", 10000, 50], ["sim_casa", "Consumo casa", 10000, 50], ["sim_soc", "Batteria", 100, 1], ["sim_temperatura", "Temperatura in casa", 40, 0.5, 15], ["sim_umidita", "Umidità in casa", 100, 1, 20]]
+      .map(([k, n, m, p, da = 0]) => `<label data-cursore="${k}">${n}: <b data-val="${k}"></b><input type="range" data-sim="${k}" min="${da}" max="${m}" step="${p}"></label>`).join("")}</div></div>
   <div class="carta"><h2>Chiedi a Gino</h2><div id="ai"></div></div>
 </section>
 <section id="grafici" hidden>
   <div class="carta"><h2>Elettricità prelevata, per giorno</h2><p class="nota" id="n-luce"></p><div class="graf" id="g-luce"></div></div>
   <div class="carta"><h2>Ore di caldaia accesa, per giorno</h2><p class="nota" id="n-gas"></p><div class="graf" id="g-gas"></div></div>
   <div class="carta"><h2>Costo di un'ora di caldo, ultime 24 ore</h2><p class="nota" id="n-costi"></p><div class="graf" id="g-costi"></div></div>
-  <div class="carta"><h2>Chi conviene, ultime 24 ore</h2><p class="nota" id="n-chi"></p><div class="graf" id="g-chi"></div></div>
+  <div class="carta"><h2>Le scelte di Gino, ultime 24 ore</h2><p class="nota" id="n-chi"></p><div class="graf" id="g-chi"></div></div>
   <div class="carta"><h2>Sole e consumo di casa, ultime 24 ore</h2><p class="nota" id="n-sole"></p><div class="graf" id="g-sole"></div></div>
 </section>
 <section id="impostazioni" hidden></section>
@@ -200,6 +201,9 @@ class GinoPagina extends HTMLElement {
       this._servizio("switch", ev.currentTarget.getAttribute("aria-checked") === "true" ? "turn_off" : "turn_on", "acceso")
     );
     this.$("#obiettivo").addEventListener("change", (e) => this._numero(this._s.entita.obiettivo, e.target));
+    this.$("#stagione").addEventListener("change", (e) =>
+      this._servizio("select", "select_option", "stagione", { option: e.target.value })
+    );
     this.$("#p-energia").addEventListener("change", (e) => this._numero(this._s.prezzo_energia, e.target));
     this.$("#p-gas").addEventListener("change", (e) => this._numero(this._s.prezzo_gas, e.target));
     this.$("#simula").addEventListener("change", (e) =>
@@ -298,6 +302,8 @@ class GinoPagina extends HTMLElement {
     return {
       modalita: this._st(e.modalita)?.state,
       decisione: dec?.state,
+      estate: a.stagione === "estate",
+      stanze: a.stanze || [],
       haFv: !!a.fotovoltaico_simulato || !!this._s.fv,
       motivo: this._st(e.motivo)?.attributes.testo || "",
       simulato: !!a.fotovoltaico_simulato,
@@ -306,7 +312,8 @@ class GinoPagina extends HTMLElement {
       avvisi: a.avvisi || [],
       attivi: a.elettrodomestici_in_funzione || [],
       a,
-      surplus: this._n(e.surplus) || 0,
+      // Quello che resta tolti i clima, se sono loro la scelta di adesso
+      surplus: Math.max((this._n(e.surplus) || 0) - (dec?.state === "termosifoni" ? 0 : a.clima_dal_sole || 0), 0),
       autoconsumo: this._n(e.autoconsumo) || 0,
       costoClima: this._n(e.costo_clima),
       costoGas: this._n(e.costo_gas),
@@ -340,8 +347,19 @@ class GinoPagina extends HTMLElement {
     if (this.$(".titolo").textContent !== v.titolo) this.$(".titolo").textContent = v.titolo;
     this.$(".consigli").innerHTML = v.consigli.map((c) => `<li>${esc(c)}</li>`).join("");
 
-    const tile = (n, val) => `<div><span>${esc(n)}</span><b>${esc(val)}</b></div>`;
-    this.$("#costi").innerHTML =
+    const tile = (n, val, umidita) =>
+      `<div><span>${esc(n)}</span><b>${esc(val)}</b>${umidita != null ? `<span>Umidità ${num(umidita, 0)}%</span>` : ""}</div>`;
+    const aria = (t, u) =>
+      [t != null && `${num(t, 1)} °C`, u != null && `${num(u, 0)}%`].filter(Boolean).join(" · ") || "–";
+    const MODI = { cool: "rinfresca", dry: "deumidifica", off: "spento" };
+    this.$("#t-costi").textContent = d.estate ? "L'aria nelle stanze" : "Un'ora di caldo, adesso";
+    this.$("#nota-costi").textContent = d.estate
+      ? `Temperatura e umidità vicino a ogni climatizzatore, e cosa ${d.comanda ? "sta facendo" : "farebbe"} Gino.${d.simulato ? " Sono i valori simulati." : ""}`
+      : "Quanto costa lo stesso calore coi clima e col gas.";
+    this.$("#costi").innerHTML = d.estate
+      ? d.stanze.map((s) => tile(`${s.nome}: ${s.a_mano ? "comandato a mano" : MODI[s.modo] || "spento"}`, aria(s.temperatura, s.umidita))).join("") ||
+        tile("Climatizzatori", "–")
+      :
       tile("Coi climatizzatori", `${num(d.costoClima)} €`) +
       tile("Stesso calore a gas", `${num(d.costoGas)} €`) +
       tile("Risparmiati oggi", `${num(d.risparmioOggi)} €`) +
@@ -350,22 +368,22 @@ class GinoPagina extends HTMLElement {
     const f = d.simulato ? " (finto)" : "";
     const temp = (id) => this._st(id)?.attributes.current_temperature;
     this.$("#nota-casa").textContent = d.simulato
-      ? "Produzione, consumo e batteria sono finti. Temperature e caldaia sono vere."
+      ? "Produzione, consumo e batteria sono finti. Temperature, umidità e caldaia qui sono vere."
       : d.haFv ? "" : "Collega i sensori del fotovoltaico nelle impostazioni per vedere produzione e consumo.";
     this.$("#casa").innerHTML =
       (d.haFv ? tile(`Sole${f}`, `${num(d.a.produzione_fv, 0)} W`) : "") +
       (d.simulato || this._s.casa ? tile(`Casa senza clima${f}`, `${num(d.a.consumo_casa_senza_clima, 0)} W`) : "") +
       (d.a.batteria != null ? tile(`Batteria${f}`, `${num(d.a.batteria, 0)}%`) : "") +
       (d.oreCaldaiaOggi !== null ? tile("Caldaia oggi", `${num(d.oreCaldaiaOggi, 1)} ore`) : "") +
-      [this._s.termostato, ...this._s.clima].filter((id) => temp(id) != null)
-        .map((id) => tile(this._st(id).attributes.friendly_name || id, `${num(temp(id), 1)} °C`)).join("");
+      [this._s.termostato, ...(d.estate ? [] : this._s.clima)].filter((id) => temp(id) != null)
+        .map((id) => tile(this._st(id).attributes.friendly_name || id, `${num(temp(id), 1)} °C`, this._st(id).attributes.current_humidity)).join("");
 
     this.shadowRoot.querySelectorAll("[data-modo]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.modo === d.modalita));
     const acceso = d.modalita !== "spento";
     this.$("#acceso").setAttribute("aria-checked", acceso);
     this.$("#acceso span").textContent = acceso ? "Acceso" : "Spento";
     this.$("#nota-comandi").textContent = d.comanda
-      ? "Gino sta comandando climatizzatori e termostato."
+      ? (d.estate ? "Gino sta comandando i climatizzatori. Quelli accesi a mano non li tocca." : "Gino sta comandando climatizzatori e termostato.")
       : d.pausa ? `Gino è in pausa fino alle ${ore(d.pausa)}, perché qualcosa è stato cambiato a mano.`
         : d.modalita === "automatico" && d.simulato ? "Automatico, ma col fotovoltaico simulato Gino non comanda nulla."
           : "Gino non sta comandando nulla.";
@@ -381,6 +399,11 @@ class GinoPagina extends HTMLElement {
     metti("#p-gas", this._s.prezzo_gas);
     this.$("#simula").checked = d.simulato;
     this.$("#cursori").hidden = !d.simulato;
+    const stagione = this.$("#stagione");
+    if (this.shadowRoot.activeElement !== stagione) stagione.value = this._st(e.stagione)?.state ?? "automatica";
+    stagione.options[0].textContent = stagione.value === "automatica" ? `Automatica (${d.estate ? "estate" : "inverno"})` : "Automatica";
+    this.$("#l-obiettivo").hidden = d.estate;
+    for (const k of ["sim_temperatura", "sim_umidita"]) this.$(`[data-cursore=${k}]`).hidden = !d.estate;
     this.shadowRoot.querySelectorAll("[data-sim]").forEach((i) => {
       if (this.shadowRoot.activeElement === i) return;
       i.value = this._n(e[i.dataset.sim]) ?? 0;
@@ -389,7 +412,7 @@ class GinoPagina extends HTMLElement {
   }
 
   _valoreSim(chiave, v) {
-    this.$(`[data-val=${chiave}]`).textContent = `${num(Number(v), 0)} ${chiave === "sim_soc" ? "%" : "W"}`;
+    this.$(`[data-val=${chiave}]`).textContent = chiave === "sim_temperatura" ? `${num(Number(v), 1)} °C` : `${num(Number(v), 0)} ${["sim_soc", "sim_umidita"].includes(chiave) ? "%" : "W"}`;
   }
 
   _disegnaAi() {
@@ -655,7 +678,7 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
 
   _fascia(sel, righe, inizio, fine) {
     const box = this.$(sel);
-    const tipi = { climatizzatori: ["Climatizzatori", "var(--luce)"], termosifoni: ["Termosifoni", "var(--gas)"], riposo: ["Riposo", "var(--fermo)"] };
+    const tipi = { climatizzatori: ["Climatizzatori", "var(--luce)"], termosifoni: ["Termosifoni", "var(--gas)"], riposo: ["Riposo", "var(--fermo)"], raffresca: ["Rinfresca", "var(--luce)"], deumidifica: ["Deumidifica", "var(--secco)"], attesa: ["Aspetta il sole", "var(--sole)"] };
     const blocchi = [];
     righe.forEach((r, i) => {
       const b = righe[i + 1]?.t ?? fine;

@@ -16,7 +16,7 @@ export function confronto(giorni) {
 }
 
 /**
- * d: { haFv, modalita, decisione, motivo, simulato, comanda, pausa, avvisi[], attivi[],
+ * d: { haFv, modalita, decisione, estate, motivo, simulato, comanda, pausa, avvisi[], attivi[],
  *      surplus, autoconsumo, risparmioOra, risparmioOggi,
  *      prezzoEnergia, prezzoGas, oreCaldaiaOggi, luce[{t,v}] in kWh }
  */
@@ -28,6 +28,23 @@ export function voce(d) {
   if (d.modalita === "spento") {
     faccia = "dorme";
     titolo = "Sono spento. Quando vuoi risparmiare, riaccendimi.";
+  } else if (d.decisione === "raffresca") {
+    faccia = d.autoconsumo >= 80 ? "felice" : "furbo";
+    titolo =
+      d.autoconsumo >= 80
+        ? "Un po' di fresco ce lo offre il sole."
+        : "Ancora un po' di fresco, poi aspetto che torni il sole.";
+  } else if (d.decisione === "deumidifica") {
+    faccia = d.autoconsumo >= 80 ? "felice" : "furbo";
+    titolo =
+      d.autoconsumo >= 80
+        ? "Via un po' di umidità: paga il sole."
+        : "Ancora un po' di aria asciutta, poi aspetto che torni il sole.";
+  } else if (d.decisione === "attesa") {
+    titolo = "Un po' di fresco servirebbe, ma aspetto che il sole basti.";
+  } else if (d.decisione === "riposo" && d.estate) {
+    faccia = "dorme";
+    titolo = "In casa si sta bene così: clima spenti e portafoglio chiuso.";
   } else if (d.decisione === "riposo") {
     faccia = "dorme";
     titolo = "Fuori si sta bene: non serve scaldare. Il risparmio migliore che ci sia.";
@@ -43,14 +60,14 @@ export function voce(d) {
   }
   if (d.simulato && d.modalita !== "spento") titolo = `Facciamo finta che ci sia il fotovoltaico. ${titolo}`;
 
-  if (d.motivo && d.modalita !== "spento" && d.decisione !== "riposo") consigli.push(d.motivo);
+  if (d.motivo && d.modalita !== "spento" && (d.estate || d.decisione !== "riposo")) consigli.push(d.motivo);
   if (d.pausa) consigli.push("Hai cambiato qualcosa a mano: per un po' non tocco nulla.");
   if (d.avvisi?.length) {
     if (faccia !== "dorme") faccia = "preoccupato";
     consigli.push(`Controlla: ${d.avvisi.join("; ")}.`);
   }
 
-  if (d.oreCaldaiaOggi !== null && d.oreCaldaiaOggi !== undefined && d.prezzoGas) {
+  if (d.oreCaldaiaOggi !== null && d.oreCaldaiaOggi !== undefined && d.prezzoGas && !(d.estate && d.oreCaldaiaOggi < 0.05)) {
     const euro = d.oreCaldaiaOggi * d.prezzoGas;
     consigli.push(
       d.oreCaldaiaOggi < 0.05

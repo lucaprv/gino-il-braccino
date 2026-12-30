@@ -11,6 +11,9 @@ MOD_CONSIGLIA = "consiglia"
 MOD_AUTOMATICO = "automatico"
 MODALITA = [MOD_SPENTO, MOD_CONSIGLIA, MOD_AUTOMATICO]
 
+AUTOMATICA = "automatica"
+STAGIONI = [AUTOMATICA, "inverno", "estate"]
+
 # Chiavi delle impostazioni
 C_TERMOSTATO = "termostato"
 C_CLIMATIZZATORI = "climatizzatori"
@@ -37,6 +40,11 @@ C_TOLLERANZA = "tolleranza_comfort"
 C_ATTESA_COMFORT = "attesa_comfort"
 C_FUORI_STAGIONE = "fuori_stagione"
 C_STRATEGIA = "strategia"
+C_ESTATE_DA = "estate_da"
+C_TEMP_MAX = "temp_max_estate"
+C_TEMP_ESTATE = "temp_estate"
+C_UMIDITA_MAX = "umidita_max"
+C_SOLE_MIN = "sole_minimo"
 C_SOGLIA = "risparmio_minimo"
 C_TEMPO_MIN = "tempo_minimo"
 C_TOLL_RETE = "tolleranza_rete"
@@ -62,6 +70,9 @@ S_ENTITA = "entita"
 S_NOME = "nome"
 S_POTENZA = "sensore_potenza"
 S_WATT = "watt"
+S_TEMP = "sensore_temperatura"
+S_UMIDITA = "sensore_umidita"
+S_PREVALE = "sensori_prima_del_clima"
 
 DEFAULTS = {
     C_PREZZO_IMMISSIONE: 0.0,
@@ -76,6 +87,11 @@ DEFAULTS = {
     C_TOLLERANZA: 1.5,
     C_ATTESA_COMFORT: 60,
     C_FUORI_STAGIONE: 20,
+    C_ESTATE_DA: 20,
+    C_TEMP_MAX: 26,
+    C_TEMP_ESTATE: 25,
+    C_UMIDITA_MAX: 65,
+    C_SOLE_MIN: 1500,
     C_STRATEGIA: "autoconsumo",
     C_SOGLIA: 0.05,
     C_TEMPO_MIN: 30,

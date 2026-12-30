@@ -9,6 +9,8 @@ SIMULATI = {
     "fv": (0, 10000, 50, UnitOfPower.WATT, NumberDeviceClass.POWER),
     "casa": (0, 10000, 50, UnitOfPower.WATT, NumberDeviceClass.POWER),
     "soc": (0, 100, 1, PERCENTAGE, NumberDeviceClass.BATTERY),
+    "temperatura": (15, 40, 0.5, UnitOfTemperature.CELSIUS, NumberDeviceClass.TEMPERATURE),
+    "umidita": (20, 100, 1, PERCENTAGE, NumberDeviceClass.HUMIDITY),
 }
 
 

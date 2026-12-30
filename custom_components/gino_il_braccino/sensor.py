@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .coordinator import Gino
 from .entity import GinoEntity
+from .estate import ATTESA, DEUMIDIFICA, RAFFRESCA
 from .motore import CLIMATIZZATORI, RIPOSO, TERMOSIFONI
 
 EURO_ORA = "€/h"
@@ -52,7 +53,7 @@ SENSORI = [
            native_unit_of_measurement=UnitOfPower.WATT, state_class=MISURA),
     _descr("autoconsumo", lambda g: round(g.data.autoconsumo),
            native_unit_of_measurement=PERCENTAGE, state_class=MISURA),
-    _descr("cop", lambda g: round(g.data.cop, 2), state_class=MISURA,
+    _descr("cop", lambda g: round(g.data.cop, 2) or None, state_class=MISURA,
            entity_category=EntityCategory.DIAGNOSTIC),
     _descr("risparmio_oggi", lambda g: round(g.risparmio_oggi, 4),
            device_class=SensorDeviceClass.MONETARY, native_unit_of_measurement="EUR",
@@ -95,10 +96,10 @@ class Sensore(GinoEntity, SensorEntity):
 
 
 class Decisione(GinoEntity, SensorEntity):
-    """Chi deve scaldare la casa adesso."""
+    """Cosa fare adesso: chi scalda d'inverno, se rinfrescare d'estate."""
 
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = [TERMOSIFONI, CLIMATIZZATORI, RIPOSO]
+    _attr_options = [TERMOSIFONI, CLIMATIZZATORI, RIPOSO, RAFFRESCA, DEUMIDIFICA, ATTESA]
 
     @property
     def native_value(self) -> str:
@@ -124,5 +125,16 @@ class Decisione(GinoEntity, SensorEntity):
             "clima_dalla_batteria": round(e.da_batteria),
             "clima_dalla_rete": round(e.da_rete),
             "elettrodomestici_in_funzione": g.attivi,
+            "stagione": g.stagione_ora,
+            "stanze": [
+                {
+                    "nome": s.nome,
+                    "temperatura": s.temperatura,
+                    "umidita": s.umidita,
+                    "modo": None if s.a_mano else g.voluti.get(s.entita),
+                    "a_mano": s.a_mano,
+                }
+                for s in g.stanze
+            ],
             "avvisi": g.avvisi,
         }

@@ -87,6 +87,13 @@ PASSI: dict[str, dict[str, tuple[bool, Any]]] = {
         C_FINESTRA: (True, _num(0, 60, 1, "min")),
         C_PAUSA: (True, _num(0, 1440, 10, "min")),
     },
+    "estate": {
+        C_TEMP_MAX: (True, _num(20, 35, 0.5, "°C")),
+        C_TEMP_ESTATE: (True, _num(18, 30, 0.5, "°C")),
+        C_UMIDITA_MAX: (True, _num(40, 100, 1, "%")),
+        C_SOLE_MIN: (True, _num(0, 20000, 100, W)),
+        C_ESTATE_DA: (True, _num(12, 30, 0.5, "°C")),
+    },
     "consumi": {
         C_STAT_LUCE: (False, sel.StatisticSelector()),
         C_ORE_CALDAIA: (False, _entita("sensor")),
@@ -124,6 +131,8 @@ def controlla(entry: ConfigEntry, passo: str, dati: dict[str, Any]) -> dict[str,
     """Errori di una scheda. Usato dalle finestre di Home Assistant e dalla pagina di Gino."""
     if passo == "fotovoltaico" and dati[C_SOC_MIN] >= dati[C_SOC_PIENA]:
         return {C_SOC_MIN: "soglie_batteria"}
+    if passo == "estate" and dati[C_TEMP_ESTATE] >= dati[C_TEMP_MAX]:
+        return {C_TEMP_ESTATE: "soglie_estate"}
     if passo == "voce" and dati[C_AI_AUTO] and not dati.get(C_AI):
         return {C_AI: "serve_ai"}
     if passo == "alexa" and dati[C_PARLA_CAMBIO] and not dati.get(C_ECHO):
@@ -266,6 +275,10 @@ class GinoOptionsFlow(OptionsFlow):
         """Regole di decisione."""
         return await self._scheda("regole", user_input)
 
+    async def async_step_estate(self, user_input=None) -> ConfigFlowResult:
+        """Raffrescare e deumidificare."""
+        return await self._scheda("estate", user_input)
+
     async def async_step_consumi(self, user_input=None) -> ConfigFlowResult:
         """Dati per i grafici."""
         return await self._scheda("consumi", user_input)
@@ -331,7 +344,7 @@ class _ApparecchioFlow(ConfigSubentryFlow):
             )
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema(self.campi, user_input or dict(sub.data)),
+            data_schema=_schema(self.campi, user_input or {**self.predefiniti, **sub.data}),
             errors=errors,
         )
 
@@ -343,8 +356,11 @@ class ClimaFlow(_ApparecchioFlow):
         S_ENTITA: (True, _entita("climate")),
         S_POTENZA: (False, _entita("sensor", classe="power")),
         S_WATT: (True, _num(100, 10000, 50, W)),
+        S_TEMP: (False, _entita("sensor", classe="temperature")),
+        S_UMIDITA: (False, _entita("sensor", classe="humidity")),
+        S_PREVALE: (False, sel.BooleanSelector()),
     }
-    predefiniti = {S_WATT: WATT_CLIMA}
+    predefiniti = {S_WATT: WATT_CLIMA, S_PREVALE: False}
 
 
 class ElettroFlow(_ApparecchioFlow):
