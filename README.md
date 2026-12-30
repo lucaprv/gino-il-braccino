@@ -1,14 +1,55 @@
 # Gino il Braccino
 
-Integrazione per Home Assistant che sceglie se scaldare casa con i climatizzatori o con i termosifoni a gas, in base a sole, batteria, consumi e prezzi. È tirchio, ma non ti lascia al freddo. Tutti i testi sono in italiano.
+**L'assistente tirchio per Home Assistant.** Hai i climatizzatori, i termosifoni a gas e magari il fotovoltaico. Quale conviene accendere cambia di ora in ora, ma chi ha voglia di fare i conti tutto il giorno? Gino sì. Guarda sole, batteria, consumi e prezzi, sceglie come scaldare casa e ti spiega perché. È tirchio, ma non ti lascia al freddo.
 
-![La pagina di Gino](docs/pagina.png)
+![La pagina di Gino: convengono i climatizzatori](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/pagina.png)
 
-I numeri nell'immagine sono di esempio.
+*Tutte le immagini usano dati di esempio.*
+
+## Cosa fa
+
+- **Confronta i costi ogni minuto.** Calcola quanto costa un'ora di caldo con i climatizzatori e quanto costa lo stesso calore a gas.
+- **Usa prima il sole.** Toglie dalla produzione quello che consuma la casa, elettrodomestici compresi, poi considera la batteria e per ultima la rete.
+- **Segue la tua regola.** In partenza usa i climatizzatori solo con sole e batteria, senza prelevare dalla rete. Se preferisci, puoi fargli contare soltanto il costo.
+- **Consiglia o comanda.** All'inizio dice solo cosa farebbe. Quando ti fidi, in Automatico accende e spegne climatizzatori e termostato.
+- **Protegge il comfort.** Se i climatizzatori non bastano torna ai termosifoni, e se cambi qualcosa a mano si fa da parte per un po'.
+- **Risponde alle domande**, scritte o a voce, da Home Assistant e da Alexa. Non serve un abbonamento a un'intelligenza artificiale.
+- **Si prova senza impianto.** Con il fotovoltaico simulato sposti tre cursori e vedi come cambia idea. Finché è acceso non comanda nulla.
+
+## Una faccia per ogni situazione
+
+![Le cinque facce di Gino](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/facce.png)
+
+Basta uno sguardo per capire come va. Sotto la faccia trovi il motivo della scelta, con i numeri.
+
+![Gino consiglia i termosifoni, con il tema scuro](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/termosifoni.png)
+
+## I conti, giorno per giorno
+
+Nella scheda Grafici vedi l'elettricità prelevata, le ore di caldaia, il costo di un'ora di caldo nelle ultime 24 ore e chi conveniva in ogni momento.
+
+![I grafici di Gino](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/grafici.png)
+
+## Chiedilo a lui
+
+*Conviene fare la lavatrice adesso? Quanto ho speso questo mese? Come posso risparmiare?* Gino risponde con i dati di casa. Se non sa una cosa lo dice, invece di inventarla.
+
+![Una domanda a Gino e la sua risposta](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/chiedi.png)
+
+Se vuoi fargli anche domande libere puoi collegare un agente come Claude, ChatGPT o Gemini. È facoltativo: l'AI spiega, ma le decisioni le prendono i conti.
+
+## Cosa serve
+
+- Home Assistant 2026.12 o successivo.
+- Un termostato che comanda i termosifoni e almeno un climatizzatore che scalda, entrambi già in Home Assistant.
+- Il prezzo dell'elettricità e il costo di un'ora di caldaia, anche inseriti a mano.
+- Per usarlo in Automatico, i sensori del fotovoltaico. La batteria è facoltativa.
+
+Tutti i testi sono in italiano.
 
 ## Installazione
 
-Serve Home Assistant 2026.12 o successivo. HACS non va installato: dalla 2026.11 è dentro Home Assistant e si chiama Marketplace.
+HACS non va installato: dalla 2026.11 è dentro Home Assistant e si chiama Marketplace.
 
 1. Vai in **Impostazioni > Marketplace** e in alto a destra scegli **Add from link** (Aggiungi da link).
 2. Scrivi `https://github.com/lucaprv/gino-il-braccino` e conferma. La prima volta ti chiede di collegare un account GitHub con un codice.
