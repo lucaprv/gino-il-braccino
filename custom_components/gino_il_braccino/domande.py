@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-import random
 import re
 from typing import TYPE_CHECKING
 import unicodedata
 
 from homeassistant.util import dt as dt_util
 
+from .chiacchiere import METEO, TRUCCHI, UMORE, async_meteo, chiacchiera, umore
 from .const import C_CASA, C_FV, MOD_AUTOMATICO, MOD_SPENTO, S_NOME, S_WATT, WATT_ELETTRO
 from .estate import ATTESA, DEUMIDIFICA, RAFFRESCA
+from .frasi import a_giro, scegli
 from .motore import CLIMATIZZATORI, RIPOSO, TERMOSIFONI, batteria_per, notte, num
 
 if TYPE_CHECKING:
@@ -42,6 +43,11 @@ ESEMPI = (
     "Che temperatura c'è?",
     "Com'è l'umidità in casa?",
     "La batteria basta fino a domattina?",
+    "Che tempo fa?",
+    "Come stai?",
+    "Posso aprire le finestre?",
+    "Quanto costa tenere accesa la stufetta?",
+    "Mi racconti una battuta?",
 )
 # "stato" da solo può essere anche "quanto è stato consumato"
 STATO = (
@@ -53,7 +59,7 @@ STATO = (
 PRECISO = rf"batteri|autonomia|\bnotte\b|stanotte|\bbuio\b|fotovoltaic|pannell|temperatur|umid|risparmi|\bieri\b|settiman|\bmese\b|{'|'.join(APPARECCHI)}"
 CONSIGLIO = (
     r"consigl|sugger|\bcome\b.*(risparmiare|spendere|consumare)|"
-    r"(spendere|consumare|pagare) (di )?meno|posso risparmiare|cosa (devo|dovrei|posso) fare|cosa faccio"
+    r"(spendere|consumare|pagare) (di )?meno|posso risparmiare|cosa (devo|dovrei|posso) fare|cosa faccio|\btrucc(o|hi)\b"
 )
 
 
@@ -61,21 +67,6 @@ def _piana(testo: str) -> str:
     """Minuscole senza accenti: il riconoscimento vocale li mette a caso."""
     senza = unicodedata.normalize("NFD", testo.lower().replace("’", "'"))
     return "".join(c for c in senza if not unicodedata.combining(c))
-
-
-def _scegli(gino: Gino, tema: str, frasi: tuple[str, ...] | list[str]) -> str:
-    """Una frase a caso, ma mai la stessa due volte di fila sullo stesso tema."""
-    nuove = [i for i in range(len(frasi)) if i != gino.dette.get(tema)] or [0]
-    gino.dette[tema] = random.choice(nuove)
-    return frasi[gino.dette[tema]]
-
-
-def _a_giro(gino: Gino, tema: str, voci: dict[str, str], quante: int) -> list[str]:
-    """Le voci dette meno di recente: così si alternano tutte."""
-    storia = gino.dette.setdefault(tema, [])
-    scelte = sorted(voci, key=lambda k: storia.index(k) if k in storia else -1)[:quante]
-    storia[:] = [k for k in storia if k not in scelte] + scelte
-    return [voci[k] for k in scelte]
 
 
 def _giorno(g: date) -> str:
@@ -93,6 +84,10 @@ async def async_risposta(gino: Gino, domanda: str) -> str | None:
     def dice(schema: str) -> bool:
         return re.search(schema, q) is not None
 
+    if dice(METEO) and not dice(r"batteri|consum|spes[oa]\b|spendere"):
+        return await async_meteo(gino, q)
+    if dice(UMORE) and not dice(PRECISO):
+        return umore(gino)
     if dice(CONSIGLIO) and not dice(rf"\bclima\b|climatizz|condizionator|{GAS}|{'|'.join(APPARECCHI)}"):
         return _consiglio(gino)
     if dice(STATO) and not dice(PRECISO):
@@ -105,13 +100,15 @@ async def async_risposta(gino: Gino, domanda: str) -> str | None:
             "prezzi, e soffro per ogni euro che esce di casa."
         )
     if dice(r"\b(grazie|bravo)\b"):
-        return _scegli(gino, "grazie", (
+        return scegli(gino, "grazie", (
             "Di niente. I ringraziamenti sono gratis, li accetto volentieri.",
             "Figurati. Se vuoi ringraziarmi, spegni una luce.",
             "Prego. E questa risposta non ti è costata nulla.",
         ))
+    if testo := chiacchiera(gino, q):
+        return testo
     if dice(r"\b(accendi|spegni|imposta|metti|alza|abbassa)\b"):
-        return _scegli(gino, "comando", (
+        return scegli(gino, "comando", (
             "A voce rispondo soltanto. Per comandarmi usa la mia pagina in Home Assistant.",
             "Qui parlo e basta: i comandi sono nella mia pagina in Home Assistant.",
         ))
@@ -149,7 +146,7 @@ async def async_risposta(gino: Gino, domanda: str) -> str | None:
     if dice(r"modalita|\bacceso\b|\bspento\b|comandand|cosa (fai|stai facendo)"):
         return _stato(gino)
     if dice(r"^\W*(gino\W*)?(ciao|salve|buon\w+)\b"):
-        return _scegli(gino, "ciao", (
+        return scegli(gino, "ciao", (
             "Ciao! Dimmi pure, le domande non costano nulla.",
             "Eccomi, stavo contando i centesimi. Cosa vuoi sapere?",
             "Salve! Chiedi quello che vuoi, basta che non sia di alzare il termostato.",
@@ -158,12 +155,12 @@ async def async_risposta(gino: Gino, domanda: str) -> str | None:
 
 
 def _esempi(gino: Gino, quanti: int) -> list[str]:
-    return _a_giro(gino, "esempi", {e: e for e in ESEMPI}, quanti)
+    return a_giro(gino, "esempi", {e: e for e in ESEMPI}, quanti)
 
 
 def non_capito(gino: Gino) -> str:
     """La domanda è sconosciuta: lo dice e suggerisce cosa chiedere."""
-    scusa = _scegli(gino, "boh", (
+    scusa = scegli(gino, "boh", (
         "Questa non la so, e inventare non è da me.",
         "Qui mi cogli impreparato.",
         "Non ho capito, o forse non è roba da braccini.",
@@ -181,19 +178,19 @@ def _scelta(gino: Gino) -> str:
     if gino.estate:
         return _scelta_estate(gino)
     if d == RIPOSO:
-        return _scegli(gino, "scelta", (
+        return scegli(gino, "scelta", (
             "Fuori si sta bene: non serve scaldare.",
             "Niente riscaldamento, fuori la temperatura basta e avanza. È il mio momento preferito.",
             "Oggi non si scalda: più economico di così non si può.",
         ))
     chi = "i clima" if d == CLIMATIZZATORI else "i termosifoni"
     if comanda:
-        return _scegli(gino, "scelta", (
+        return scegli(gino, "scelta", (
             f"Adesso per scaldare ho scelto {chi}.",
             f"In questo momento vado con {chi}.",
             f"La mia scelta di adesso: {chi}.",
         ))
-    return _scegli(gino, "scelta", (
+    return scegli(gino, "scelta", (
         f"Adesso per scaldare userei {chi}.",
         f"Fosse per me, in questo momento terrei accesi {chi}.",
         f"Il mio consiglio di adesso: {chi}.",
@@ -206,7 +203,7 @@ def _scelta_estate(gino: Gino) -> str:
     if d in (RAFFRESCA, DEUMIDIFICA):
         cosa = "rinfresco" if d == RAFFRESCA else "tolgo un po' di umidità"
         farei = "rinfrescherei" if d == RAFFRESCA else "toglierei un po' di umidità"
-        return _scegli(gino, "scelta", (
+        return scegli(gino, "scelta", (
             f"Adesso {cosa}.",
             f"In questo momento {cosa}.",
         ) if comanda else (
@@ -214,11 +211,11 @@ def _scelta_estate(gino: Gino) -> str:
             f"Se decidessi io, in questo momento {farei}.",
         ))
     if d == ATTESA:
-        return _scegli(gino, "scelta", (
+        return scegli(gino, "scelta", (
             "Un po' d'aria migliore servirebbe, ma aspetto il sole.",
             "Per rinfrescare aspetto che il sole basti: la rete costa.",
         ))
-    return _scegli(gino, "scelta", (
+    return scegli(gino, "scelta", (
         "In casa si sta bene: non serve rinfrescare.",
         "Niente clima adesso: l'aria va bene così, e costa zero.",
     ))
@@ -243,7 +240,7 @@ def resoconto(gino: Gino) -> str:
         voci["caldaia"] = (
             "Oggi la caldaia non è ancora partita, e il portafoglio ringrazia."
             if ore < 0.05
-            else _scegli(gino, "caldaia", (
+            else scegli(gino, "caldaia", (
                 f"Oggi la caldaia è stata accesa {num(ore, 1)} ore, circa {euro} di gas.",
                 f"Di gas oggi siamo a circa {euro}, per {num(ore, 1)} ore di caldaia.",
                 f"La caldaia oggi si è già mangiata circa {euro} in {num(ore, 1)} ore.",
@@ -265,7 +262,7 @@ def resoconto(gino: Gino) -> str:
     if gino.risparmio_oggi >= 0.01:
         voci["risparmio"] = _risparmio(gino)
     spento = "Sono spento, quindi non comando nulla. " if gino.modalita == MOD_SPENTO else ""
-    return f"{spento}{_finto(gino)}{_scelta(gino)} {' '.join(_a_giro(gino, 'notizie', voci, 2))}".strip()
+    return f"{spento}{_finto(gino)}{_scelta(gino)} {' '.join(a_giro(gino, 'notizie', voci, 2))}".strip()
 
 
 def _consiglio(gino: Gino) -> str:
@@ -308,8 +305,13 @@ def _consiglio(gino: Gino) -> str:
             "quello che è acceso per niente, spegnilo."
         )
     if not voci:
-        return "Adesso non ho niente da limare: stai già spendendo da braccino."
-    return _finto(gino) + " ".join(_a_giro(gino, "consigli", voci, 2))
+        return (
+            "Dai conti di adesso non ho niente da limare. "
+            f"{a_giro(gino, 'trucchi', TRUCCHI, 1)[0]}"
+        )
+    return _finto(gino) + " ".join(
+        a_giro(gino, "consigli", voci, 2) + a_giro(gino, "trucchi", TRUCCHI, 1)
+    )
 
 
 def _prezzi(gino: Gino) -> str:
@@ -328,7 +330,7 @@ def _finto(gino: Gino) -> str:
     """Va detto sempre, ma non sempre uguale."""
     if not gino.simula:
         return ""
-    return _scegli(gino, "finto", (
+    return scegli(gino, "finto", (
         "Attento, il fotovoltaico è simulato. ",
         "Premessa, il sole è ancora quello simulato. ",
         "Conti fatti con sole e batteria simulati. ",
@@ -340,7 +342,7 @@ def _ha_fv(gino: Gino) -> bool:
 
 
 def _perche(gino: Gino) -> str:
-    return _finto(gino) + _scegli(gino, "perche", (
+    return _finto(gino) + scegli(gino, "perche", (
         f"{_scelta(gino)} {gino.data.motivo}",
         f"Il motivo è semplice. {gino.data.motivo}",
         f"Ho fatto due conti. {gino.data.motivo}",
@@ -359,7 +361,7 @@ def _costo_caldo(gino: Gino) -> str:
     if e.costo_clima is None or e.costo_gas is None:
         return "Non posso fare il conto: mi manca il prezzo del gas o dell'energia."
     clima, gas = f"{num(e.costo_clima)} €", f"{num(e.costo_gas)} €"
-    testo = _finto(gino) + _scegli(gino, "costo", (
+    testo = _finto(gino) + scegli(gino, "costo", (
         f"Adesso un'ora di clima costa {clima}, lo stesso calore a gas {gas}. ",
         f"Per un'ora di caldo spendi {clima} con i clima oppure {gas} a gas. ",
         f"Ho contato i centesimi: {clima} l'ora con i clima, {gas} per lo stesso calore a gas. ",
@@ -381,7 +383,7 @@ def _risparmio(gino: Gino) -> str:
             testo += " Li conto solo in Automatico, con il fotovoltaico vero."
         return testo
     oggi, tutto = f"{num(gino.risparmio_oggi)} €", f"{num(gino.risparmio_totale)} €"
-    return _scegli(gino, "risparmio", (
+    return scegli(gino, "risparmio", (
         f"Oggi ti ho fatto risparmiare circa {oggi}, in tutto {tutto}.",
         f"Nel salvadanaio ci sono circa {tutto}, di cui {oggi} messi oggi.",
         f"Finora circa {tutto} salvati, {oggi} solo oggi. Non spenderli subito.",
@@ -395,7 +397,7 @@ def _accesi(gino: Gino) -> str:
     if not gino.elettro:
         return "Non so cosa è acceso: aggiungi gli elettrodomestici nelle mie impostazioni."
     if not gino.attivi:
-        return _scegli(gino, "accesi", (
+        return scegli(gino, "accesi", (
             "Tra gli elettrodomestici che conosco non ce n'è nessuno in funzione.",
             "Nessuno degli elettrodomestici che seguo è in funzione. Musica per le mie orecchie.",
         ))
@@ -431,7 +433,7 @@ def _elettrodomestico(gino: Gino, chiave: str) -> str:
         batteria = 0  # stanotte serve alla casa
     testo = _finto(gino)
     if sole >= watt:
-        return testo + _scegli(gino, "si", (
+        return testo + scegli(gino, "si", (
             f"Sì, è il momento giusto: avanzano {num(sole, 0)} W di sole.",
             f"Vai, è il momento giusto: {num(sole, 0)} W di sole che avanzano, gratis.",
         ))
@@ -447,7 +449,7 @@ def _elettrodomestico(gino: Gino, chiave: str) -> str:
             f"{num(p.limite_potenza / 1000, 1)} kW."
         )
     watt_rete, euro = f"{num(rete, 0)} W", f"{num(rete / 1000 * m.prezzo_energia)} €"
-    return testo + _scegli(gino, "aspetta", (
+    return testo + scegli(gino, "aspetta", (
         f"Se puoi, aspetta il sole: adesso prenderesti {watt_rete} dalla rete, "
         f"circa {euro} ogni ora.",
         f"Mi piange il cuore: {watt_rete} dalla rete, circa {euro} ogni ora. "
@@ -474,7 +476,7 @@ def _batteria(gino: Gino, avvisa: bool = True) -> str:
     if gino.misure.soc is None:
         return "La batteria non è ancora collegata."
     soc = f"{num(gino.misure.soc, 0)}%"
-    return (_finto(gino) if avvisa else "") + _scegli(gino, "batteria", (
+    return (_finto(gino) if avvisa else "") + scegli(gino, "batteria", (
         f"La batteria è al {soc}.",
         f"In batteria c'è il {soc}.",
         f"Di riserva abbiamo il {soc} di batteria.",
@@ -510,7 +512,7 @@ def _sole(gino: Gino, avvisa: bool = True) -> str:
     coda = (
         f"Avanzano {num(avanza, 0)} W."
         if avanza >= 1
-        else _scegli(gino, "niente_sole", ("Non avanza nulla.", "Di regalato non resta niente."))
+        else scegli(gino, "niente_sole", ("Non avanza nulla.", "Di regalato non resta niente."))
     )
     return (
         f"{_finto(gino) if avvisa else ''}Il fotovoltaico produce {num(m.fv, 0)} W e la casa ne "
@@ -541,11 +543,11 @@ def _temperatura(gino: Gino) -> str:
     if m.minima_protetta is not None:
         scarto = m.minima_protetta - m.obiettivo
         if scarto >= 0.3:
-            coda = _scegli(gino, "sopra", (
+            coda = scegli(gino, "sopra", (
                 " Siamo già sopra.", " Più del dovuto, per i miei gusti.", " Basta e avanza."
             ))
         elif scarto <= -0.3:
-            coda = _scegli(gino, "sotto", (
+            coda = scegli(gino, "sotto", (
                 " Manca ancora un po'.", " Nel frattempo un maglione non costa nulla."
             ))
     return f"{dentro}, tu ne vuoi {num(m.obiettivo, 1)}.{coda}{fuori}"

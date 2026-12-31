@@ -121,6 +121,15 @@ A voce Gino risponde, ma non accende e non spegne nulla. Non serve un'intelligen
 - Come va? Cosa sai fare?
 - Dammi lo stato della casa. Come posso risparmiare?
 - Quanto costa la corrente?
+- Che tempo fa? Domani piove? Come mi vesto? Posso stendere fuori?
+- Posso aprire le finestre?
+- Quanto costa tenere accesa la stufetta? Vale anche per phon, ferro da stiro, televisore, computer, frigorifero e altri. I consumi sono valori tipici, non misurati a casa tua.
+- Dammi un trucco. Dimmi una curiosità.
+- Come stai? Raccontami una battuta. Quanti anni hai? Sei tirchio? E altre chiacchiere: provalo.
+
+**Come va** riguarda la casa, **come stai** riguarda lui.
+
+Per il tempo Gino usa il meteo di Home Assistant. Di solito lo trova da solo. Per cambiarlo vai in Impostazioni, Voce di Gino, Meteo per le domande sul tempo.
 
 Se non conosce la domanda te lo dice e ti suggerisce cosa chiedere. L'elettricità arriva dal contatore con uno o due giorni di ritardo: se il dato che chiedi manca, Gino ti dice qual è l'ultimo. Se scegli un agente in Voce di Gino, Gino lo usa solo per le domande che non conosce. Per non usarlo mai, lascia vuoto quel campo.
 

@@ -149,11 +149,13 @@
         "title": "Voce di Gino (AI)",
         "data": {
           "ai_task": "Agente AI",
-          "commento_automatico": "Commenta quando cambia decisione (al massimo una volta l'ora)"
+          "commento_automatico": "Commenta quando cambia decisione (al massimo una volta l'ora)",
+          "meteo": "Meteo per le domande sul tempo"
         },
         "description": "L'AI spiega e risponde, ma non comanda: le decisioni le prendono i conti. Ogni commento usa il servizio AI scelto, con i suoi eventuali costi.",
         "data_description": {
-          "ai_task": "Facoltativo: Gino lo usa per i commenti e per le domande che non conosce da solo. Va bene un'entità AI Task o un agente di conversazione. Se scegli un agente di conversazione, togligli il controllo della casa nelle sue impostazioni: altrimenti potrebbe comandare dispositivi per conto suo. Non scegliere Gino stesso."
+          "ai_task": "Facoltativo: Gino lo usa per i commenti e per le domande che non conosce da solo. Va bene un'entità AI Task o un agente di conversazione. Se scegli un agente di conversazione, togligli il controllo della casa nelle sue impostazioni: altrimenti potrebbe comandare dispositivi per conto suo. Non scegliere Gino stesso.",
+          "meteo": "Facoltativo: se lo lasci vuoto, Gino usa il meteo scelto come temperatura esterna o il primo che trova in Home Assistant."
         }
       },
       "consumi": {

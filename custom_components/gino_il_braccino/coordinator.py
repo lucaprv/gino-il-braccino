@@ -849,6 +849,31 @@ class Gino(DataUpdateCoordinator[Esito]):
                 _LOGGER.warning("L'AI non ha risposto: %s", err)
         return testo or non_capito(self)
 
+    def meteo(self) -> State | None:
+        """Il meteo scelto, quello della temperatura esterna o il primo che c'è."""
+        esterna = self.opt.get(C_ESTERNA) or ""
+        for entita in (
+            self.opt.get(C_METEO),
+            esterna if esterna.startswith("weather.") else None,
+            *sorted(self.hass.states.async_entity_ids("weather")),
+        ):
+            stato = self.hass.states.get(entita) if entita else None
+            if stato and stato.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                return stato
+        return None
+
+    async def async_previsioni(self, entita: str) -> list[dict[str, Any]]:
+        """Le previsioni giorno per giorno, vuote se il meteo non le dà."""
+        try:
+            r = await self.hass.services.async_call(
+                "weather", "get_forecasts", {"entity_id": entita, "type": "daily"},
+                blocking=True, return_response=True,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.debug("Niente previsioni da %s: %s", entita, err)
+            return []
+        return (r or {}).get(entita, {}).get("forecast") or []
+
     async def _annuncia(self, motivo: str) -> None:
         await async_annuncia(self.hass, self, motivo)
 

@@ -222,3 +222,20 @@ async def test_aggiorna_dalla_0_4(hass, casa):
     hass.config_entries.async_update_entry(e, options={**e.options, C_LIMITE: 6000, C_ORE_CALDAIA: "sensor.altro"}, minor_version=1)
     await hass.config_entries.async_reload(e.entry_id); await hass.async_block_till_done()
     assert e.options[C_LIMITE] == 6000 and e.options[C_ORE_CALDAIA] == "sensor.altro"
+
+
+async def test_meteo(hass, casa):
+    from datetime import timedelta
+    from homeassistant.util import dt as dt_util
+    e = await installa(hass); g = e.runtime_data
+    assert g.meteo().entity_id == "weather.casa"
+    hass.states.async_set("weather.altro", "fog", {"temperature": 3.0})
+    g.opt = {**g.opt, C_METEO: "weather.altro"}
+    assert "nebbia" in await g.async_rispondi("che tempo fa")  # senza il servizio delle previsioni
+    async def prev(call):
+        d = dt_util.now() + timedelta(days=1)
+        return {call.data["entity_id"]: {"forecast": [{"datetime": d.isoformat(), "condition": "snowy", "temperature": 1}]}}
+    hass.services.async_register("weather", "get_forecasts", prev, supports_response=SupportsResponse.ONLY)
+    assert "Domani: neve" in await g.async_rispondi("che tempo farà domani")
+    hass.states.async_set("weather.altro", "unavailable")
+    assert g.meteo().entity_id == "weather.casa"

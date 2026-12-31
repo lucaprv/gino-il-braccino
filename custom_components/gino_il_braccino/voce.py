@@ -27,6 +27,7 @@ PAROLE = (
     (r"\bkWh\b", "chilowattora"),
     (r"\bkW\b", "chilowatt"),
     (r"\bW\b", "watt"),
+    (r"\bkm/h\b", "chilometri all'ora"),
     (r"°C", "gradi"),
     (r"%", " per cento"),
     (r"[*_#`]", ""),

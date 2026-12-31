@@ -132,6 +132,10 @@ const PARTI = {
     ["Sensori", ["sensore_fv", "sensore_casa", "sensore_rete", "rete_invertita"]],
     ["Batteria", ["sensore_soc", "sensore_batteria", "batteria_invertita", "capacita_batteria", "soc_min", "riserva_clima"]],
   ],
+  voce: [
+    ["Intelligenza artificiale", ["ai_task", "commento_automatico"]],
+    ["Domande sul tempo", ["meteo"]],
+  ],
   estate: [
     ["Rinfrescare", ["temp_max_estate", "temp_estate", "notte_estate"]],
     ["Deumidificare", ["umidita_max"]],
@@ -524,7 +528,7 @@ class GinoPagina extends HTMLElement {
     const box = this.$("#ai");
     const nota = this._s.ai ? "" : `<p class="nota">Senza AI Gino risponde alle domande che conosce, come queste. Per domande libere scegli un agente in Impostazioni, alla voce Voce di Gino.</p>`;
     box.innerHTML = `${nota}<form class="riga"><label style="flex:4 1 260px">La tua domanda<input id="domanda" placeholder="Conviene fare la lavatrice adesso?"></label>
-<button class="fai" style="flex:0 0 auto">Chiedi</button></form><div class="pronte">${["Come va?", "Come posso risparmiare?", "Conviene fare la lavatrice adesso?", "Quanto ho consumato ieri?", "Quanto ho speso questo mese?", "Quanto costa scaldare adesso?", "Perché hai scelto così?"].map((t) => `<button type="button">${t}</button>`).join("")}</div><p class="risposta" id="risposta" aria-live="polite"></p><p class="risposta" id="ultimo"></p>`;
+<button class="fai" style="flex:0 0 auto">Chiedi</button></form><div class="pronte">${["Come va?", "Come stai?", "Che tempo fa?", "Come posso risparmiare?", "Conviene fare la lavatrice adesso?", "Quanto ho consumato ieri?", "Quanto ho speso questo mese?", "Quanto costa scaldare adesso?", "Perché hai scelto così?", "Raccontami una battuta"].map((t) => `<button type="button">${t}</button>`).join("")}</div><p class="risposta" id="risposta" aria-live="polite"></p><p class="risposta" id="ultimo"></p>`;
     this.shadowRoot.querySelectorAll(".pronte button").forEach((b) =>
       b.addEventListener("click", () => {
         this.$("#domanda").value = b.textContent;

@@ -104,6 +104,7 @@ PASSI: dict[str, dict[str, tuple[bool, Any]]] = {
     "voce": {
         C_AI: (False, _entita(["ai_task", "conversation"])),
         C_AI_AUTO: (True, sel.BooleanSelector()),
+        C_METEO: (False, _entita("weather")),
     },
     "alexa": {
         C_ECHO_ASCOLTO: (False, _entita("event", multi=True)),
