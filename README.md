@@ -87,7 +87,7 @@ Le nuove versioni compaiono in **Impostazioni > Aggiornamenti**. Il Marketplace 
 3. Nel menu con i tre puntini scegli **Installa un'altra versione** (Install another version) e poi la versione.
 4. Riavvia Home Assistant, ricarica la pagina di Gino con Ctrl+F5 e riaccendilo.
 
-Le impostazioni restano. Le funzioni nate dopo la versione scelta spariscono, e tornano quando aggiorni di nuovo. Sono disponibili le versioni dalla 0.5.0 in poi. Dalla 0.6.0 non scendere direttamente alla 0.5.0, perché Gino non partirebbe: installa prima la 0.6.1, riavvia e poi scendi.
+Le impostazioni restano. Le funzioni nate dopo la versione scelta spariscono, e tornano quando aggiorni di nuovo. Puoi scegliere tra le versioni pubblicate su GitHub, nella pagina Releases.
 
 Home Assistant continuerà a proporti l'aggiornamento. Se non lo vuoi, aprilo e premi **Salta**.
 
