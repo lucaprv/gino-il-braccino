@@ -210,4 +210,5 @@ Questi valori di partenza sono stime, da adattare al tuo impianto: resa dei clim
 ## Per chi sviluppa
 
 Le prove sono in `tests/` e usano `pytest-homeassistant-custom-component`. La versione in `manifest.json` deve essere uguale al tag della release.
-@lucaprv
+
+Idea e progetto di [@lucaprv](https://github.com/lucaprv).
