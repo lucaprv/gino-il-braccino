@@ -1,6 +1,6 @@
 // Niente await qui fuori: Home Assistant crea la pagina appena lo script è caricato, e
 // l'elemento deve essere già registrato. I file vecchi si evitano con la versione nel percorso.
-import { voce, disegnaGino, num } from "./gino-voce.js";
+import { voce, disegnaGino, MOTO, num } from "./gino-voce.js";
 
 const DOMINIO = "gino_il_braccino";
 const ORA = 3600e3;
@@ -35,9 +35,6 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
 .gino{display:grid;grid-template-columns:180px 1fr;gap:24px;align-items:center;margin-bottom:20px}
 .faccia svg{width:100%;display:block}
-.palpebre{transform-origin:60px 63px;animation:batti 5s infinite}
-@keyframes batti{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
-@media (prefers-reduced-motion:reduce){.palpebre{animation:none}}
 .titolo{font-size:26px;line-height:1.25;font-weight:500;margin:0 0 10px;text-wrap:balance}
 .consigli{margin:0;padding:0;list-style:none;color:var(--testo2)}
 .consigli li{padding:3px 0}
@@ -96,7 +93,6 @@ td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--bordo)
 .guida li{margin:4px 0}
 .guida .espressione{display:flex;gap:12px;align-items:center;margin-left:-24px}
 .espressione svg{width:52px;flex:none}
-.espressione .palpebre{animation:none}
 .l{fill:none;stroke:#33211a;stroke-width:4;stroke-linecap:round}
 .risposta:empty{display:none}
 a{color:var(--primary-color)}
@@ -160,7 +156,7 @@ class GinoPagina extends HTMLElement {
   // ---------- struttura ----------
 
   _avvia() {
-    this.shadowRoot.innerHTML = `<style>${CSS}</style>
+    this.shadowRoot.innerHTML = `<style>${CSS}${MOTO}</style>
 <header><ha-menu-button></ha-menu-button><h1>Gino il Braccino</h1><button id="acceso" role="switch" disabled><span></span><i></i></button>
 <nav role="tablist">${[["adesso", "Adesso"], ["grafici", "Grafici"], ["impostazioni", "Impostazioni"], ["guida", "Guida"]]
   .filter(([k]) => k !== "impostazioni" || this._hass.user?.is_admin)

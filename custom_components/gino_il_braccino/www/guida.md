@@ -21,11 +21,13 @@ Con il fotovoltaico simulato acceso Gino non comanda mai, nemmeno in Automatico:
 
 ## Le facce di Gino
 
-- **Sorride**: i climatizzatori vanno quasi tutti con sole e batteria, d'inverno come d'estate.
+La faccia si muove secondo la situazione. Se il telefono o il computer ha le animazioni disattivate, resta ferma.
+
+- **Sorride**, dondola e fa saltare una moneta: i climatizzatori vanno quasi tutti con sole e batteria, d'inverno come d'estate.
 - **Fa l'occhiolino**: convengono i climatizzatori, anche se una parte dell'energia arriva dalla rete.
-- **Attento**: per ora convengono i termosifoni, oppure d'estate sta aspettando il sole.
-- **Preoccupato**: c'è qualcosa da controllare, oppure stai consumando più del solito.
-- **Dorme**: è spento, oppure in casa si sta bene così.
+- **Attento**, si guarda intorno: per ora convengono i termosifoni, oppure d'estate sta aspettando il sole.
+- **Preoccupato**, suda: c'è qualcosa da controllare, oppure stai consumando più del solito.
+- **Dorme**, respira piano: è spento, oppure in casa si sta bene così.
 
 ## Come decide d'inverno
 

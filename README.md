@@ -20,9 +20,9 @@
 
 ## Una faccia per ogni situazione
 
-![Le cinque facce di Gino](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/facce.png)
+![Le cinque facce di Gino](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/facce.gif)
 
-Basta uno sguardo per capire come va. Sotto la faccia trovi il motivo della scelta, con i numeri.
+Le facce sono animate: Gino fa saltare una moneta, si guarda intorno, suda o dorme. Basta uno sguardo per capire come va. Sotto la faccia trovi il motivo della scelta, con i numeri.
 
 ![Gino consiglia i termosifoni, con il tema scuro](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/termosifoni.png)
 

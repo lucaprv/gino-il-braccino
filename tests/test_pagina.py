@@ -10,10 +10,10 @@ async def test_pagina(hass, casa, hass_ws_client, hass_client):
     e = await installa(hass)
     p = hass.data[frontend.DATA_PANELS]["gino"]
     url = p.config["_panel_custom"]["module_url"]
-    assert url == "/gino_il_braccino_www/0.7.2/gino-pagina.js"
+    assert url == "/gino_il_braccino_www/0.8.0/gino-pagina.js"
     c = await hass_client()
     for f in ("gino-pagina.js", "gino-voce.js", "guida.md"):
-        assert (await c.get(f"/gino_il_braccino_www/0.7.2/{f}")).status == 200
+        assert (await c.get(f"/gino_il_braccino_www/0.8.0/{f}")).status == 200
     ws = await hass_ws_client(hass)
     async def chiedi(**k):
         await ws.send_json_auto_id(k); return await ws.receive_json()

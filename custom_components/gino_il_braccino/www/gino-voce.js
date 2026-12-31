@@ -116,13 +116,19 @@ export function voce(d) {
   return { faccia, titolo, consigli };
 }
 
+const pupilla = (x, y = 63) => `<circle cx="${x}" cy="${y}" r="4" fill="#33211a"/>`;
 const OCCHI = {
-  furbo: '<g class="palpebre"><circle cx="48" cy="63" r="4" fill="#33211a"/></g><path d="M66 63h13" class="l"/>',
-  felice: '<path d="M42 64q6-8 12 0M66 64q6-8 12 0" class="l"/>',
-  attento: '<g class="palpebre"><circle cx="48" cy="63" r="4" fill="#33211a"/><circle cx="72" cy="63" r="4" fill="#33211a"/></g>',
+  furbo: `<g class="palpebre">${pupilla(48)}</g><g class="aperto">${pupilla(72)}</g><path d="M66 63h13" class="l chiuso"/>`,
+  felice: '<path d="M42 64q6-8 12 0M66 64q6-8 12 0" class="l ridono"/>',
+  attento: `<g class="palpebre"><g class="sguardo">${pupilla(48)}${pupilla(72)}</g></g>`,
   preoccupato:
-    '<g class="palpebre"><circle cx="48" cy="65" r="4" fill="#33211a"/><circle cx="72" cy="65" r="4" fill="#33211a"/></g><path d="M41 59l11-3M79 59l-11-3" class="l" stroke-width="3"/><path d="M88 56q5 7 0 9-5-2 0-9z" fill="#8fd0f5"/>',
+    `<g class="palpebre"><g class="sguardo">${pupilla(48, 65)}${pupilla(72, 65)}</g></g><path d="M41 59l11-3M79 59l-11-3" class="l ciglia" stroke-width="3"/><path class="goccia" d="M88 56q5 7 0 9-5-2 0-9z" fill="#8fd0f5"/>`,
   dorme: '<path d="M42 63q6 5 12 0M66 63q6 5 12 0" class="l"/>',
+};
+// Attorno alla testa. La moneta si vede solo quando si muove
+const CONTORNO = {
+  felice: '<g class="moneta"><circle cx="105" cy="92" r="9" fill="#ffd54a" stroke="#c98d00" stroke-width="2"/><text x="105" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#8a5a00">€</text></g>',
+  dorme: '<text class="z z1" x="96" y="30" font-size="16" font-weight="700" fill="#fff">z</text><text class="z z2" x="105" y="19" font-size="11" font-weight="700" fill="#fff">z</text>',
 };
 const BOCCA = {
   furbo: "M53 91q7 5 14 0",
@@ -139,17 +145,71 @@ export const DESCRIZIONE = {
   dorme: "Gino dorme",
 };
 
+/**
+ * I movimenti di ogni faccia. Solo transform e opacity, che il telefono anima senza fatica.
+ * Senza animazioni il disegno resta quello fermo.
+ */
+export const MOTO = `
+.aperto,.moneta{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+.gino-svg{animation:arriva .45s ease-out}
+.gino-svg *{transform-box:view-box}
+.palpebre{transform-origin:60px 63px;animation:batti 5s infinite}
+.testa{transform-origin:60px 104px}
+.baffi{transform-origin:60px 80px}
+.bocca{transform-origin:60px 92px}
+.g-felice .testa{animation:dondola 2.4s ease-in-out infinite}
+.g-felice .baffi{animation:baffi 1.2s ease-in-out infinite}
+.g-felice .euro{animation:brilla 2.4s ease-in-out infinite}
+.g-felice .moneta{transform-origin:105px 92px;animation:moneta 4.8s ease-out infinite}
+.g-furbo .testa{animation:ammicca 4s ease-in-out infinite}
+.g-furbo .aperto{animation:aperto 4s infinite}
+.g-furbo .chiuso{animation:chiuso 4s infinite}
+.g-furbo .baffi{animation:baffo 4s ease-in-out infinite}
+.g-attento .sguardo{animation:guarda 7s ease-in-out infinite}
+.g-attento .testa{animation:segue 7s ease-in-out infinite}
+.g-preoccupato .testa{animation:trema 3.5s ease-in-out infinite}
+.g-preoccupato .sguardo{animation:guarda 3.5s ease-in-out infinite}
+.g-preoccupato .ciglia{animation:ciglia 3.5s ease-in-out infinite}
+.g-preoccupato .goccia{animation:goccia 2.8s ease-in infinite}
+.g-preoccupato .bocca{animation:freme .7s ease-in-out infinite}
+.g-dorme .testa{animation:respira 4.5s ease-in-out infinite}
+.g-dorme .bocca{animation:russa 4.5s ease-in-out infinite}
+.g-dorme .z{animation:sale 4.5s ease-out infinite}
+.g-dorme .z2{animation-delay:1.1s}
+}
+@keyframes arriva{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:none}}
+@keyframes batti{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes dondola{0%,100%{transform:rotate(-3deg)}25%,75%{transform:translateY(-2px)}50%{transform:rotate(3deg)}}
+@keyframes baffi{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes brilla{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes moneta{0%{opacity:0;transform:translateY(14px)}10%{opacity:1}35%{opacity:1;transform:translateY(-34px) scaleX(1)}42%{transform:translateY(-36px) scaleX(.15)}49%{opacity:1;transform:translateY(-36px) scaleX(1)}62%,100%{opacity:0;transform:translateY(-46px)}}
+@keyframes ammicca{0%,45%,85%,100%{transform:none}55%,75%{transform:rotate(5deg)}}
+@keyframes aperto{0%,48%{opacity:1}50%,80%{opacity:0}82%,100%{opacity:1}}
+@keyframes chiuso{0%,48%{opacity:0}50%,80%{opacity:1}82%,100%{opacity:0}}
+@keyframes baffo{0%,48%,82%,100%{transform:none}58%,72%{transform:rotate(-7deg)}}
+@keyframes guarda{0%,12%,88%,100%{transform:none}22%,42%{transform:translateX(-4px)}56%,78%{transform:translateX(4px)}}
+@keyframes segue{0%,12%,88%,100%{transform:none}24%,42%{transform:rotate(-2deg)}58%,78%{transform:rotate(2deg)}}
+@keyframes trema{0%,60%,100%{transform:none}66%,78%{transform:translateX(-1.5px)}72%,84%{transform:translateX(1.5px)}}
+@keyframes ciglia{0%,55%,100%{transform:none}65%,85%{transform:translateY(-3px)}}
+@keyframes goccia{0%{opacity:0;transform:translateY(-6px)}20%{opacity:1;transform:none}75%{opacity:1;transform:translateY(22px)}90%,100%{opacity:0;transform:translateY(28px)}}
+@keyframes freme{0%,100%{transform:none}50%{transform:scaleX(.88)}}
+@keyframes respira{0%,100%{transform:none}45%{transform:scale(1.015,1.035)}}
+@keyframes russa{0%,100%{transform:none}45%{transform:scaleX(1.5)}}
+@keyframes sale{0%{opacity:0;transform:translate(-8px,12px)}25%{opacity:1}65%{opacity:1;transform:none}100%{opacity:0;transform:translate(4px,-8px)}}
+`;
+
 export function disegnaGino(faccia) {
-  return `<svg viewBox="0 0 120 120" role="img" aria-label="${DESCRIZIONE[faccia]}">
+  return `<svg viewBox="0 0 120 120" class="gino-svg g-${faccia}" role="img" aria-label="${DESCRIZIONE[faccia]}">
 <rect width="120" height="120" rx="26" fill="#f08a24"/>
-<circle cx="29" cy="66" r="8" fill="#e8a57e"/><circle cx="91" cy="66" r="8" fill="#e8a57e"/>
+<g class="testa"><circle cx="29" cy="66" r="8" fill="#e8a57e"/><circle cx="91" cy="66" r="8" fill="#e8a57e"/>
 <rect x="30" y="36" width="60" height="68" rx="28" fill="#f7c6a3"/>
 <path d="M26 48q2-30 34-30t34 30z" fill="#1d5c43"/><rect x="22" y="44" width="76" height="9" rx="4.5" fill="#143f2e"/>
-<path d="M63 21 52 34h8l-3 9 12-14h-8z" fill="#ffd54a"/>
+<path class="euro" d="M67.5 24.5a9 9 0 1 0 0 14M50 29.3h13M50 33.7h12" fill="none" stroke="#ffd54a" stroke-width="3.2" stroke-linecap="round"/>
 ${OCCHI[faccia]}
 <ellipse cx="60" cy="73" rx="7" ry="6" fill="#e8a57e"/>
-<path d="M60 80q-10-6-20 5 12 5 20 0 8 5 20 0-10-11-20-5z" fill="#5a3422"/>
-<path d="${BOCCA[faccia]}" fill="none" stroke="#8a4b35" stroke-width="3" stroke-linecap="round"/>
-${faccia === "dorme" ? '<text x="96" y="30" font-size="16" font-weight="700" fill="#fff">z</text><text x="105" y="19" font-size="11" font-weight="700" fill="#fff">z</text>' : ""}
+<path class="baffi" d="M60 80q-10-6-20 5 12 5 20 0 8 5 20 0-10-11-20-5z" fill="#5a3422"/>
+<path class="bocca" d="${BOCCA[faccia]}" fill="none" stroke="#8a4b35" stroke-width="3" stroke-linecap="round"/></g>
+${CONTORNO[faccia] || ""}
 </svg>`;
 }
