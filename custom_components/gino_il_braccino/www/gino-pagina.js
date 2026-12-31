@@ -81,6 +81,24 @@ td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--bordo)
 .spunta{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--primary-text-color);font-size:16px}
 .spunta input{width:20px;height:20px}
 .esito{margin-left:12px;font-size:14px}
+.gruppo{font-size:14px;font-weight:600;color:var(--testo2);margin:20px 4px 6px}
+.gruppo:first-child{margin-top:4px}
+.voci{padding:0;overflow:hidden;margin:0}
+.voci button{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center;width:100%;min-height:64px;padding:10px 16px;background:none;border:0;border-top:1px solid var(--bordo);text-align:left}
+.voci button:first-child{border-top:0}
+.voci button:hover{background:var(--primary-background-color)}
+.voci button:focus-visible{outline-offset:-2px}
+.voci small{grid-column:1;color:var(--testo2);font-size:14px;overflow-wrap:anywhere}
+.voci button::after{content:"";grid-column:2;grid-row:1/3;width:9px;height:9px;border:solid var(--testo2);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.voci .sospeso{color:var(--primary-text-color);font-weight:600}
+.indietro{display:inline-flex;align-items:center;gap:10px;background:none;border:0;min-height:44px;padding:4px 8px 4px 4px;margin-bottom:8px;color:var(--primary-color)}
+.indietro::before{content:"";width:9px;height:9px;border:solid;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.dettaglio{max-width:720px;margin-inline:auto}
+.dettaglio h2{font-size:20px}
+.dettaglio h3{font-size:16px;font-weight:600;margin:24px 0 0}
+.avanzate{border-top:1px solid var(--bordo);margin-top:20px;font-size:inherit}
+.avanzate summary{min-height:44px;padding-top:12px;color:var(--primary-text-color)}
+.salva{position:sticky;bottom:0;background:var(--carta);margin:16px -16px -16px;padding:12px 16px;border-top:1px solid var(--bordo);border-radius:0 0 12px 12px}
 .pill{display:inline-flex;align-items:center;border:1px solid var(--bordo);border-radius:16px;padding:0 4px 0 10px;margin:4px 6px 0 0;font-size:14px}
 .pill button{background:none;border:0;min-width:32px;min-height:32px}
 .pronte{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -98,6 +116,35 @@ td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--bordo)
 a{color:var(--primary-color)}
 @media (max-width:600px){header{flex-wrap:wrap;padding-bottom:0}nav{width:100%;justify-content:space-between}nav button{padding:10px 6px}.gino{grid-template-columns:96px 1fr;gap:14px;align-items:start}.titolo{font-size:20px}main{padding:12px}}
 `;
+
+// Come sono raccolte le schede delle impostazioni. Quelle non elencate finiscono in "Altro".
+const GRUPPI = [
+  ["La casa", ["apparecchi", "comfort"]],
+  ["Energia", ["fotovoltaico", "prezzi"]],
+  ["Come decide Gino", ["regole", "estate"]],
+  ["Voce", ["voce", "alexa"]],
+  ["Pagina", ["consumi", "pagina"]],
+];
+
+// I campi dentro ogni scheda. Quelli non elencati si vedono in cima, così non ne sparisce nessuno.
+const PARTI = {
+  fotovoltaico: [
+    ["Sensori", ["sensore_fv", "sensore_casa", "sensore_rete", "rete_invertita"]],
+    ["Batteria", ["sensore_soc", "sensore_batteria", "batteria_invertita", "capacita_batteria", "soc_min", "riserva_clima"]],
+  ],
+  estate: [
+    ["Rinfrescare", ["temp_max_estate", "temp_estate", "notte_estate"]],
+    ["Deumidificare", ["umidita_max"]],
+  ],
+  alexa: [
+    ["Fare domande", ["echo_ascolto"]],
+    ["Ricevere avvisi", ["echo_voce", "parla_da_solo", "silenzio_da", "silenzio_a"]],
+  ],
+};
+const AVANZATI = new Set([
+  "soc_piena", "scarica_max", "carica_max", "caldaia_kw", "cop_7", "cop_0", "attesa_comfort", "fuori_stagione",
+  "tolleranza_rete", "risparmio_minimo", "tempo_minimo", "consumo_base", "finestra_media", "sole_minimo", "estate_da",
+]);
 
 // Resta in memoria tra un'apertura e l'altra, così la pagina si riempie subito
 let ultimoStato = null;
@@ -141,12 +188,15 @@ class GinoPagina extends HTMLElement {
     this._oss.observe(this);
     if (this._staccata) this._caricaTutto();
     this._staccata = false;
+    this._indietro = (ev) => this._schede && this._apriScheda(ev.state?.ginoScheda ?? null);
+    window.addEventListener("popstate", this._indietro);
   }
 
   disconnectedCallback() {
     this._staccata = true;
     clearInterval(this._timer);
     this._oss?.disconnect();
+    window.removeEventListener("popstate", this._indietro);
   }
 
   $(s) {
@@ -793,6 +843,7 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
 
   async _caricaImpostazioni() {
     const box = this.$("#impostazioni");
+    if (this._schede?.some((s) => s.el.dataset.sospeso)) return;
     let r;
     try {
       r = await this._hass.callWS({ type: `${DOMINIO}/impostazioni`, lingua: this._hass.language || "it" });
@@ -801,15 +852,90 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
       return;
     }
     const nomi = { climatizzatore: "climatizzatore", elettrodomestico: "elettrodomestico" };
-    box.innerHTML = `<div class="carta"><h2>Climatizzatori ed elettrodomestici</h2>
-<p class="nota">${r.apparecchi.map((a) => `${esc(a.titolo)} (${nomi[a.tipo] || esc(a.tipo)})`).join(", ") || "Nessuno"}</p>
-<a href="/config/integrations/integration/${DOMINIO}" id="apri">Aggiungi o modifica apparecchi</a></div>`;
-    this.$("#apri").addEventListener("click", (ev) => {
+    const app = document.createElement("div");
+    app.className = "carta";
+    app.innerHTML = `<h2>Climatizzatori ed elettrodomestici</h2>
+${r.apparecchi.length ? `<ul>${r.apparecchi.map((a) => `<li>${esc(a.titolo)} (${nomi[a.tipo] || esc(a.tipo)})</li>`).join("")}</ul>` : `<p class="nota">Non ne hai ancora aggiunti.</p>`}
+<a href="/config/integrations/integration/${DOMINIO}">Aggiungi o modifica apparecchi</a>`;
+    app.querySelector("a").addEventListener("click", (ev) => {
       ev.preventDefault();
       history.pushState(null, "", ev.target.getAttribute("href"));
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     });
-    r.schede.forEach((s) => box.append(this._modulo(s)));
+    const schede = [
+      { passo: "apparecchi", titolo: "Climatizzatori ed elettrodomestici", el: app, riassunto: () => r.apparecchi.map((a) => a.titolo).join(", ") || "Nessuno, aggiungili da qui" },
+      ...r.schede.map((s) => ({ ...s, el: this._modulo(s), riassunto: () => this._riassunto(s) })),
+    ];
+    const altro = schede.map((s) => s.passo).filter((k) => !GRUPPI.some(([, v]) => v.includes(k)));
+
+    box.innerHTML = `<div class="dettaglio" id="indice"></div>`;
+    const indice = box.firstChild;
+    for (const [nome, passi] of [...GRUPPI, ["Altro", altro]]) {
+      const voci = passi.map((k) => schede.find((s) => s.passo === k)).filter(Boolean);
+      if (!voci.length) continue;
+      indice.insertAdjacentHTML("beforeend", `<h2 class="gruppo">${nome}</h2><div class="carta voci"></div>`);
+      for (const s of voci) {
+        s.voce = document.createElement("button");
+        s.voce.innerHTML = `<span>${esc(s.titolo)}</span><small></small>`;
+        s.voce.addEventListener("click", () => {
+          // Il tasto indietro del telefono torna all'elenco invece di uscire dalla pagina
+          history.pushState({ ...history.state, ginoScheda: s.passo }, "");
+          this._apriScheda(s.passo);
+        });
+        indice.lastChild.append(s.voce);
+        s.pagina = document.createElement("div");
+        s.pagina.className = "dettaglio";
+        s.pagina.hidden = true;
+        s.pagina.innerHTML = `<button class="indietro">Tutte le impostazioni</button>`;
+        s.pagina.firstChild.addEventListener("click", () =>
+          history.state?.ginoScheda ? history.back() : this._apriScheda(null));
+        s.pagina.append(s.el);
+        box.append(s.pagina);
+      }
+    }
+    this._schede = schede;
+    this._apriScheda(null);
+  }
+
+  /** Mostra una sola scheda delle impostazioni, oppure l'elenco. */
+  _apriScheda(passo) {
+    const prima = this._schede.find((s) => !s.pagina.hidden);
+    const ora = this._schede.find((s) => s.passo === passo);
+    this.$("#indice").hidden = !!ora;
+    for (const s of this._schede) {
+      s.pagina.hidden = s !== ora;
+      const sospeso = s.el.dataset.sospeso === "si";
+      const nota = s.voce.querySelector("small");
+      nota.textContent = sospeso ? "Modifiche non salvate" : s.riassunto();
+      nota.classList.toggle("sospeso", sospeso);
+    }
+    if (ora) {
+      this.$("#impostazioni").scrollIntoView({ block: "start" });
+      ora.pagina.firstChild.focus({ preventScroll: true });
+    } else if (prima) {
+      prima.voce.scrollIntoView({ block: "center" });
+      prima.voce.focus({ preventScroll: true });
+    }
+  }
+
+  /** Una riga che dice com'è impostata la scheda, da leggere senza aprirla. */
+  _riassunto(s) {
+    const v = Object.fromEntries(s.campi.map((c) => [c.chiave, c.valore]));
+    const nome = (id) => this._st(id)?.attributes.friendly_name || id;
+    const quanti = (l) => (l || []).length;
+    const echo = quanti(v.echo_ascolto) + quanti(v.echo_voce);
+    const fv = ["sensore_fv", "sensore_casa", "sensore_rete", "sensore_soc", "sensore_batteria"].filter((k) => v[k]).length;
+    return {
+      fotovoltaico: () => (fv ? `${fv} sensori collegati su 5` : "Nessun sensore collegato"),
+      prezzi: () => "Energia, gas e resa dei climatizzatori",
+      comfort: () => (v.termostato ? nome(v.termostato) : "Termostato da scegliere"),
+      regole: () => s.campi.find((c) => c.chiave === "strategia")?.scelte?.[v.strategia] || "",
+      estate: () => `Rinfresca da ${num(v.temp_max_estate, 1)} °C, deumidifica dal ${num(v.umidita_max, 0)}%`,
+      voce: () => (v.ai_task ? nome(v.ai_task) : "Nessun agente, Gino risponde da solo"),
+      consumi: () => (v.statistica_elettricita && v.ore_caldaia ? "Fonti collegate" : "Fonti da completare"),
+      alexa: () => (echo ? "Echo collegati" : "Nessun Echo scelto"),
+      pagina: () => (v.nella_barra ? "Gino è nella barra laterale" : "Gino è nascosto dalla barra laterale"),
+    }[s.passo]?.() ?? s.descrizione ?? "";
   }
 
   _candidati(c) {
@@ -827,8 +953,28 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
   _modulo(s) {
     const f = document.createElement("form");
     f.className = "carta";
-    f.innerHTML = `<h2>${esc(s.titolo)}</h2>${s.descrizione ? `<p class="nota">${esc(s.descrizione)}</p>` : ""}<div class="campi"></div>
-<button class="fai">Salva</button><span class="esito" role="status"></span>`;
+    f.innerHTML = `<h2>${esc(s.titolo)}</h2>${s.descrizione ? `<p class="nota">${esc(s.descrizione)}</p>` : ""}
+<div class="salva"><button class="fai">Salva</button><span class="esito" role="status"></span></div>`;
+    const salva = f.querySelector(".salva");
+    const spazio = (titolo) => {
+      const d = document.createElement("div");
+      d.innerHTML = `${titolo ? `<h3>${titolo}</h3>` : ""}<div class="campi"></div>`;
+      salva.before(d);
+      return d.lastChild;
+    };
+    const parti = (PARTI[s.passo] || []).map(([t, chiavi]) => ({ t, chiavi }));
+    const noti = new Set(parti.flatMap((p) => p.chiavi));
+    if (s.campi.some((c) => !noti.has(c.chiave) && !AVANZATI.has(c.chiave))) parti.unshift({ t: "" });
+    parti.forEach((p) => (p.el = spazio(p.t)));
+    const avanzate = document.createElement("details");
+    avanzate.className = "avanzate";
+    avanzate.innerHTML = `<summary>Impostazioni avanzate</summary><p class="nota">Vanno bene così per quasi tutti.</p><div class="campi"></div>`;
+    if (s.campi.some((c) => AVANZATI.has(c.chiave))) salva.before(avanzate);
+    const posto = (k) => (AVANZATI.has(k) ? avanzate.lastChild : (parti.find((p) => p.chiavi?.includes(k)) || parti[0]).el);
+    // Un valore sbagliato dentro una parte chiusa bloccherebbe il salvataggio senza dire perché
+    f.addEventListener("invalid", (ev) => { if (avanzate.contains(ev.target)) avanzate.open = true; }, true);
+    const cambiato = () => { f.dataset.sospeso = "si"; f.querySelector(".esito").textContent = ""; };
+    f.addEventListener("input", cambiato);
     const leggi = {};
     for (const c of s.campi) {
       const el = document.createElement("div");
@@ -861,7 +1007,7 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
             const x = document.createElement("span");
             x.className = "pill";
             x.innerHTML = `${esc(nome(v))}<button type="button" aria-label="Togli ${esc(nome(v))}">×</button>`;
-            x.querySelector("button").addEventListener("click", () => { scelti.splice(i, 1); mostra(); });
+            x.querySelector("button").addEventListener("click", () => { scelti.splice(i, 1); cambiato(); mostra(); });
             p.append(x);
           });
         };
@@ -876,7 +1022,7 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
         mostra();
         leggi[c.chiave] = () => (multi ? (scelti.length ? scelti : undefined) : campo.value.trim() || undefined);
       }
-      f.querySelector(".campi").append(el);
+      posto(c.chiave).append(el);
     }
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
@@ -889,6 +1035,8 @@ ${media ? `<p class="nota" style="margin:4px 0 0">Linea tratteggiata: media di $
       try {
         await this._hass.callWS({ type: `${DOMINIO}/salva`, passo: s.passo, dati, lingua: this._hass.language || "it" });
         esito.textContent = "Salvato";
+        s.campi.forEach((c) => (c.valore = dati[c.chiave]));
+        delete f.dataset.sospeso;
         setTimeout(() => this._ricaricaStato(), 1500);
       } catch (e) {
         esito.textContent = e.message;

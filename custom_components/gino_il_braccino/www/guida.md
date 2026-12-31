@@ -154,7 +154,11 @@ Gino può anche avvisarti da solo quando cambia decisione. Scegli gli Echo e le 
 - **Alexa**: da quali Echo puoi chiamarlo e da quali ti avvisa.
 - **Pagina e barra laterale**: mostra o nasconde Gino nella barra laterale.
 
-Climatizzatori ed elettrodomestici si aggiungono con il collegamento in cima alla scheda Impostazioni. Solo un amministratore di Home Assistant vede le impostazioni.
+Climatizzatori ed elettrodomestici si aggiungono dalla prima voce dell'elenco.
+
+Ogni voce si apre da sola: tocca **Tutte le impostazioni**, o il tasto indietro, per tornare all'elenco. Dopo una modifica premi **Salva**: finché non lo fai, nell'elenco leggi **Modifiche non salvate**. I valori che servono di rado sono in fondo, sotto **Impostazioni avanzate**.
+
+Solo un amministratore di Home Assistant vede le impostazioni.
 
 L'intelligenza artificiale spiega ma non comanda. Se scegli un agente, le domande che Gino non conosce e i commenti usano quel servizio e possono avere un costo.
 
