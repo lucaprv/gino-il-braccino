@@ -10,16 +10,17 @@ async def test_pagina(hass, casa, hass_ws_client, hass_client):
     e = await installa(hass)
     p = hass.data[frontend.DATA_PANELS]["gino"]
     url = p.config["_panel_custom"]["module_url"]
-    assert url == "/gino_il_braccino_www/0.7.0/gino-pagina.js"
+    assert url == "/gino_il_braccino_www/0.7.1/gino-pagina.js"
     c = await hass_client()
     for f in ("gino-pagina.js", "gino-voce.js", "guida.md"):
-        assert (await c.get(f"/gino_il_braccino_www/0.7.0/{f}")).status == 200
+        assert (await c.get(f"/gino_il_braccino_www/0.7.1/{f}")).status == 200
     ws = await hass_ws_client(hass)
     async def chiedi(**k):
         await ws.send_json_auto_id(k); return await ws.receive_json()
     s = (await chiedi(type=f"{DOMAIN}/stato"))["result"]
     for k in "decisione motivo commento surplus autoconsumo costo_clima costo_gas risparmio_ora risparmio_oggi risparmio_totale acceso modalita obiettivo simula sim_fv sim_casa sim_soc sim_temperatura sim_umidita stagione".split():
         assert hass.states.get(s["entita"][k]), k
+    assert s["elettrodomestici"] == [] and s["potenze"] == {} and "running" in s["stati_attivi"]
     assert s["ore_caldaia"] is None and s["ai"] is False
     r = (await chiedi(type=f"{DOMAIN}/impostazioni", lingua="it"))["result"]
     assert [x["passo"] for x in r["schede"]] == list(PASSI)

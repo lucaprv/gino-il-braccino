@@ -28,8 +28,12 @@ from .const import (
     DOMAIN,
     INDIRIZZO,
     S_ENTITA,
+    S_NOME,
+    S_POTENZA,
     SUB_CLIMA,
+    SUB_ELETTRO,
 )
+from .coordinator import ATTIVI, WATT_ACCESO
 
 FILE = "/gino_il_braccino_www"
 
@@ -108,6 +112,18 @@ def ws_stato(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
             "clima": [
                 s.data[S_ENTITA] for s in entry.subentries.values() if s.subentry_type == SUB_CLIMA
             ],
+            "potenze": {
+                s.data[S_ENTITA]: s.data[S_POTENZA]
+                for s in entry.subentries.values()
+                if s.subentry_type == SUB_CLIMA and s.data.get(S_POTENZA)
+            },
+            "elettrodomestici": [
+                {"nome": s.data[S_NOME], "entita": s.data[S_ENTITA]}
+                for s in entry.subentries.values()
+                if s.subentry_type == SUB_ELETTRO
+            ],
+            "stati_attivi": sorted(ATTIVI),
+            "watt_acceso": WATT_ACCESO,
             "fv": o.get(C_FV),
             "casa": o.get(C_CASA),
             "statistica_elettricita": o.get(C_STAT_LUCE),

@@ -95,7 +95,8 @@ I valori qui sotto sono quelli di partenza. Li puoi cambiare in Impostazioni.
 
 - **Un'ora di caldo, adesso**: confronta il costo dei climatizzatori con quello dello stesso calore a gas. Il risparmio si conta solo in Automatico, mentre i climatizzatori scaldano.
 - **L'aria nelle stanze**: d'estate prende il posto della scheda qui sopra, con temperatura, umidità e scelta per ogni climatizzatore.
-- **La casa**: sole, consumi, batteria, caldaia e temperature. I valori finti sono segnati con (finto).
+- **Cosa è acceso**: stato della caldaia, dei climatizzatori e degli elettrodomestici che hai aggiunto. Il pallino colorato vuol dire acceso. È lo stato vero, anche con il fotovoltaico simulato. La caldaia è accesa quando il termostato sta chiedendo calore.
+- **Sole, casa e batteria**: produzione, consumi e carica. I valori finti sono segnati con (finto).
 - **Batteria utile** e **Alla casa fino al sole**: compaiono al buio, se Gino conosce la capacità della batteria.
 - **Comandi**: modalità, stagione, temperatura e prezzi. I prezzi sono quelli delle entità scelte: se li cambi qui cambiano ovunque.
 - **Chiedi a Gino**: scrivi una domanda o tocca una di quelle pronte.

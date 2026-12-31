@@ -61,6 +61,7 @@ _LOGGER = logging.getLogger(__name__)
 
 NON_VALIDI = (STATE_UNAVAILABLE, STATE_UNKNOWN, None, "")
 ATTIVI = {"on", "running", "run", "ending", "in_use", "active", "heating", "drying", "washing"}
+WATT_ACCESO = 20  # un elettrodomestico misurato consuma almeno questo quando lavora
 INTERVALLO = 60
 RITARDO_SOLE = timedelta(minutes=90)  # dopo l'alba i pannelli ci mettono un po'
 AVVIO = 120  # secondi di attesa dopo l'avvio prima di comandare
@@ -392,7 +393,7 @@ class Gino(DataUpdateCoordinator[Esito]):
                 continue
             w = self._numero(e[S_ENTITA], True)
             if w is not None and s.attributes.get("unit_of_measurement") in ("W", "kW"):
-                attivo = w > 20
+                attivo = w > WATT_ACCESO
             else:
                 attivo = s.state.lower() in ATTIVI
                 w = e[S_WATT]

@@ -48,6 +48,15 @@ button{cursor:pointer}
 .numeri{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
 .numeri span{display:block;color:var(--testo2);font-size:14px}
 .numeri b{font-size:24px;font-weight:600}
+.apparecchi{margin:0;padding:0;list-style:none}
+.apparecchi li{display:grid;grid-template-columns:14px 1fr auto;column-gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--bordo)}
+.apparecchi li:first-child{border-top:0}
+.apparecchi i{width:12px;height:12px;border-radius:50%;border:2px solid var(--fermo)}
+.apparecchi .on i{background:var(--c);border-color:var(--c)}
+.apparecchi span{min-width:0;overflow-wrap:anywhere}
+.apparecchi b{font-weight:400;color:var(--testo2);text-align:right}
+.apparecchi .on b{font-weight:600;color:var(--primary-text-color)}
+.apparecchi small{grid-column:2/4;color:var(--testo2);font-size:14px}
 .riga{display:flex;gap:16px;flex-wrap:wrap;align-items:end}
 .riga>*{flex:1 1 180px}
 label{display:block;font-size:14px;color:var(--testo2)}
@@ -161,8 +170,9 @@ class GinoPagina extends HTMLElement {
 <section id="adesso" inert>
   <div class="gino"><div class="faccia">${disegnaGino("attento")}</div><div><span class="finto" id="finto" hidden>Dati del fotovoltaico simulati</span>
     <p class="titolo" aria-live="polite">Un attimo, faccio due conti…</p><ul class="consigli"></ul></div></div>
+  <div class="carta"><h2>Cosa è acceso</h2><ul class="apparecchi" id="apparecchi"></ul></div>
   <div class="carta"><h2 id="t-costi">Un'ora di caldo, adesso</h2><p class="nota" id="nota-costi"></p><div class="numeri" id="costi"></div></div>
-  <div class="carta"><h2>La casa</h2><p class="nota" id="nota-casa"></p><div class="numeri" id="casa"></div></div>
+  <div class="carta"><h2>Sole, casa e batteria</h2><p class="nota" id="nota-casa"></p><div class="numeri" id="casa"></div></div>
   <div class="carta"><h2>Comandi</h2><div class="riga">
     <div><label>Modalità</label><div class="modi">${[["spento", "Spento"], ["consiglia", "Consiglia"], ["automatico", "Automatico"]]
       .map(([k, n]) => `<button data-modo="${k}">${n}</button>`).join("")}</div></div>
@@ -332,7 +342,8 @@ class GinoPagina extends HTMLElement {
     if (!this._s) return;
     const e = this._s.entita;
     const viste = [...Object.values(e), this._s.prezzo_energia, this._s.prezzo_gas, this._s.ore_caldaia,
-      this._s.termostato, ...this._s.clima, this._s.fv, this._s.casa];
+      this._s.termostato, ...this._s.clima, this._s.fv, this._s.casa,
+      ...Object.values(this._s.potenze), ...this._s.elettrodomestici.map((x) => x.entita)];
     const firma = viste.map((id) => this._st(id)?.last_updated).join();
     if (firma === this._firma) return;
     this._firma = firma;
@@ -348,8 +359,7 @@ class GinoPagina extends HTMLElement {
     if (this.$(".titolo").textContent !== v.titolo) this.$(".titolo").textContent = v.titolo;
     this.$(".consigli").innerHTML = v.consigli.map((c) => `<li>${esc(c)}</li>`).join("");
 
-    const tile = (n, val, umidita) =>
-      `<div><span>${esc(n)}</span><b>${esc(val)}</b>${umidita != null ? `<span>Umidità ${num(umidita, 0)}%</span>` : ""}</div>`;
+    const tile = (n, val) => `<div><span>${esc(n)}</span><b>${esc(val)}</b></div>`;
     const aria = (t, u) =>
       [t != null && `${num(t, 1)} °C`, u != null && `${num(u, 0)}%`].filter(Boolean).join(" · ") || "–";
     const MODI = { cool: "rinfresca", dry: "deumidifica", off: "spento" };
@@ -367,11 +377,12 @@ class GinoPagina extends HTMLElement {
       tile("Risparmiati in tutto", `${num(d.risparmioTotale)} €`);
 
     const f = d.simulato ? " (finto)" : "";
-    const temp = (id) => this._st(id)?.attributes.current_temperature;
+    this.$("#apparecchi").innerHTML = this._apparecchi(d);
     this.$("#nota-casa").textContent = d.simulato
-      ? "Produzione, consumo e batteria sono finti. Temperature, umidità e caldaia qui sono vere."
+      ? "Produzione, consumo e batteria sono finti. Lo stato degli apparecchi qui sopra è vero."
       : d.haFv ? "" : "Collega i sensori del fotovoltaico nelle impostazioni per vedere produzione e consumo.";
     this.$("#casa").innerHTML =
+      (!d.haFv && !this._s.casa && d.a.batteria == null ? tile("Sensori collegati", "Nessuno") : "") +
       (d.haFv ? tile(`Sole${f}`, `${num(d.a.produzione_fv, 0)} W`) : "") +
       (d.simulato || this._s.casa ? tile(`Casa senza clima${f}`, `${num(d.a.consumo_casa_senza_clima, 0)} W`) : "") +
       (d.a.batteria != null ? tile(`Batteria${f}`, `${num(d.a.batteria, 0)}%`) : "") +
@@ -379,9 +390,7 @@ class GinoPagina extends HTMLElement {
         ? tile("Batteria utile", `${num(d.a.batteria_utile_kWh, 1)} kWh`) +
           tile("Alla casa fino al sole", `${num(d.a.serve_alla_casa_kWh, 1)} kWh`)
         : "") +
-      (d.oreCaldaiaOggi !== null ? tile("Caldaia oggi", `${num(d.oreCaldaiaOggi, 1)} ore`) : "") +
-      [this._s.termostato, ...(d.estate ? [] : this._s.clima)].filter((id) => temp(id) != null)
-        .map((id) => tile(this._st(id).attributes.friendly_name || id, `${num(temp(id), 1)} °C`, this._st(id).attributes.current_humidity)).join("");
+      "";
 
     this.shadowRoot.querySelectorAll("[data-modo]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.modo === d.modalita));
     const acceso = d.modalita !== "spento";
@@ -414,6 +423,51 @@ class GinoPagina extends HTMLElement {
       i.value = this._n(e[i.dataset.sim]) ?? 0;
       this._valoreSim(i.dataset.sim, i.value);
     });
+  }
+
+  /** Una riga per caldaia, climatizzatori ed elettrodomestici, con lo stato vero. */
+  _apparecchi(d) {
+    const righe = [];
+    const vivo = (id) => {
+      const s = this._st(id);
+      return s && !["unavailable", "unknown"].includes(s.state) ? s : null;
+    };
+    const gradi = (v) => (v != null ? `${num(v, 1)} °C` : null);
+    const metti = (nome, stato, acceso, colore, ...note) => righe.push({ nome, stato, acceso, colore, nota: note.filter(Boolean).join(" · ") });
+
+    const t = vivo(this._s.termostato);
+    const at = t?.attributes || {};
+    // Senza hvac_action non si sa se la fiamma è accesa: si dice solo che il termostato è attivo
+    const brucia = t && at.hvac_action === "heating";
+    metti("Caldaia", !t ? "Non risponde" : t.state === "off" ? "Spenta" : brucia ? "Accesa" : at.hvac_action ? "Ferma" : "Termostato attivo",
+      brucia, "var(--gas)",
+      gradi(at.current_temperature) && `In casa ${gradi(at.current_temperature)}`,
+      t && t.state !== "off" && at.temperature != null && `richiesti ${gradi(at.temperature)}`,
+      d.oreCaldaiaOggi !== null && `accesa ${num(d.oreCaldaiaOggi, 1)} ore oggi`);
+
+    const MODI = { heat: "Riscalda", cool: "Rinfresca", dry: "Deumidifica", fan_only: "Ventila", auto: "Automatico", heat_cool: "Automatico", off: "Spento" };
+    for (const id of this._s.clima) {
+      const s = vivo(id);
+      const a = s?.attributes || {};
+      const acceso = !!s && s.state !== "off";
+      const fermo = acceso && a.hvac_action === "idle";
+      const w = this._watt(this._s.potenze[id]);
+      metti(this._st(id)?.attributes.friendly_name || id, !s ? "Non risponde" : fermo ? `${MODI[s.state] || s.state}, in attesa` : MODI[s.state] || s.state,
+        acceso, "var(--luce)",
+        gradi(a.current_temperature), a.current_humidity != null && `umidità ${num(a.current_humidity, 0)}%`,
+        acceso && a.temperature != null && s.state !== "dry" && s.state !== "fan_only" && `impostato a ${gradi(a.temperature)}`,
+        acceso && w !== null && `${num(w, 0)} W`);
+    }
+
+    for (const x of this._s.elettrodomestici) {
+      const s = vivo(x.entita);
+      const w = ["W", "kW"].includes(s?.attributes.unit_of_measurement) ? this._watt(x.entita) : null;
+      const acceso = !!s && (w !== null ? w > this._s.watt_acceso : this._s.stati_attivi.includes(s.state.toLowerCase()));
+      metti(x.nome, !s ? "Non risponde" : acceso ? "In funzione" : "A riposo", acceso, "var(--secco)", acceso && w !== null && `${num(w, 0)} W`);
+    }
+    return righe.map((r) =>
+      `<li class="${r.acceso ? "on" : ""}" style="--c:${r.colore}"><i></i><span>${esc(r.nome)}</span><b>${esc(r.stato)}</b>${r.nota ? `<small>${esc(r.nota)}</small>` : ""}</li>`
+    ).join("");
   }
 
   _valoreSim(chiave, v) {
