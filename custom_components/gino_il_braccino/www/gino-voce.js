@@ -16,7 +16,7 @@ export function confronto(giorni) {
 }
 
 /**
- * d: { haFv, modalita, decisione, estate, motivo, simulato, comanda, pausa, avvisi[], attivi[],
+ * d: { haFv, modalita, decisione, estate, buio, motivo, simulato, comanda, pausa, avvisi[], attivi[],
  *      surplus, autoconsumo, risparmioOra, risparmioOggi,
  *      prezzoEnergia, prezzoGas, oreCaldaiaOggi, luce[{t,v}] in kWh }
  */
@@ -30,14 +30,16 @@ export function voce(d) {
     titolo = "Sono spento. Quando vuoi risparmiare, riaccendimi.";
   } else if (d.decisione === "raffresca") {
     faccia = d.autoconsumo >= 80 ? "felice" : "furbo";
-    titolo =
-      d.autoconsumo >= 80
+    titolo = d.buio && d.autoconsumo >= 80
+      ? "Un po' di fresco con la batteria che avanza."
+      : d.autoconsumo >= 80
         ? "Un po' di fresco ce lo offre il sole."
         : "Ancora un po' di fresco, poi aspetto che torni il sole.";
   } else if (d.decisione === "deumidifica") {
     faccia = d.autoconsumo >= 80 ? "felice" : "furbo";
-    titolo =
-      d.autoconsumo >= 80
+    titolo = d.buio && d.autoconsumo >= 80
+      ? "Via un po' di umidità, con la batteria che avanza."
+      : d.autoconsumo >= 80
         ? "Via un po' di umidità: paga il sole."
         : "Ancora un po' di aria asciutta, poi aspetto che torni il sole.";
   } else if (d.decisione === "attesa") {
@@ -52,7 +54,9 @@ export function voce(d) {
     const nostra = d.autoconsumo >= 80;
     faccia = nostra ? "felice" : "furbo";
     titolo =
-      nostra
+      nostra && d.buio
+        ? "Scalda coi clima: la batteria basta anche per loro."
+        : nostra
         ? "Scalda coi clima: l'energia è roba nostra e il gas resta chiuso."
         : "Scalda coi clima: adesso costano meno del gas.";
   } else {

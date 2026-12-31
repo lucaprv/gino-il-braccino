@@ -8,6 +8,7 @@ from dataclasses import fields
 from datetime import date, timedelta
 import json
 import logging
+import math
 import re
 import time
 from typing import Any
@@ -21,6 +22,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.sun import get_astral_event_next
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
@@ -50,6 +52,7 @@ from .motore import (
     Misure,
     Parametri,
     decidi,
+    notte,
     num,
 )
 from .voce import async_annuncia
@@ -59,6 +62,7 @@ _LOGGER = logging.getLogger(__name__)
 NON_VALIDI = (STATE_UNAVAILABLE, STATE_UNKNOWN, None, "")
 ATTIVI = {"on", "running", "run", "ending", "in_use", "active", "heating", "drying", "washing"}
 INTERVALLO = 60
+RITARDO_SOLE = timedelta(minutes=90)  # dopo l'alba i pannelli ci mettono un po'
 AVVIO = 120  # secondi di attesa dopo l'avvio prima di comandare
 ASSESTAMENTO = 120  # tempo che un apparecchio ha per eseguire un comando
 TENTATIVI = 3
@@ -154,17 +158,22 @@ class Gino(DataUpdateCoordinator[Esito]):
             tempo_minimo_s=o[C_TEMPO_MIN] * 60,
             tolleranza_rete=o[C_TOLL_RETE],
             limite_potenza=o[C_LIMITE],
+            riserva_clima=o[C_RISERVA],
+            capacita=o.get(C_CAPACITA),
         )
         self.par_estate = ParametriEstate(
             temp_max=o[C_TEMP_MAX],
             temp_voluta=o[C_TEMP_ESTATE],
             umidita_max=o[C_UMIDITA_MAX],
             sole_minimo=o[C_SOLE_MIN],
+            notte=o[C_NOTTE_ESTATE],
         )
         self._store = archivio(hass, entry.entry_id)
         self._lock = asyncio.Lock()
         self._campioni: deque[tuple[float, float, float]] = deque()
         self._avvio = time.time()
+        self._casa_media: float | None = None  # circa un'ora, per il conto della notte
+        self._casa_quando = 0.0
         self._ultimo = 0.0
         self._ultima_ai = 0.0
         self.memoria = Memoria()
@@ -424,6 +433,13 @@ class Gino(DataUpdateCoordinator[Esito]):
             self._campioni.popleft()
         n = len(self._campioni)
 
+        if self.simula or self._casa_media is None:
+            self._casa_media = base
+        else:
+            peso = 1 - math.exp(-max(adesso - self._casa_quando, 0) / 3600)
+            self._casa_media += (base - self._casa_media) * peso
+        self._casa_quando = adesso
+
         protette = self.opt.get(C_PROTETTE) or [self.opt.get(C_TERMOSTATO)]
         temperature = [t for x in protette if (t := self._temperatura(x)) is not None]
         if not temperature:
@@ -441,7 +457,23 @@ class Gino(DataUpdateCoordinator[Esito]):
             esterna=esterna,
             obiettivo=self.obiettivo,
             minima_protetta=min(temperature) if temperature else None,
+            ore_al_sole=self._ore_al_sole(),
+            consumo_medio=self._casa_media,
         )
+
+    def _ore_al_sole(self) -> float | None:
+        """Ore fino a quando i pannelli torneranno a dare qualcosa di utile."""
+        adesso = dt_util.utcnow()
+        try:
+            alba = get_astral_event_next(self.hass, "sunrise", adesso)
+            tramonto = get_astral_event_next(self.hass, "sunset", adesso)
+            sorto_da_poco = get_astral_event_next(self.hass, "sunrise", adesso - RITARDO_SOLE)
+        except ValueError:  # vicino ai poli
+            return None
+        if self.simula and tramonto < alba:
+            return (alba + RITARDO_SOLE - tramonto).total_seconds() / 3600  # finge la notte
+        prossimo = min(alba, sorto_da_poco) + RITARDO_SOLE
+        return (prossimo - adesso).total_seconds() / 3600
 
     # ---------- stagione ----------
 
@@ -771,6 +803,9 @@ class Gino(DataUpdateCoordinator[Esito]):
             "produzione_fv_W": round(m.fv),
             "consumo_casa_senza_clima_W": round(m.consumo_base),
             "batteria_percento": m.soc,
+            "buio": m.buio,
+            "ore_al_ritorno_del_sole": m.ore_al_sole and round(m.ore_al_sole, 1),
+            **self.conto_notte(),
             "elettrodomestici_in_funzione": self.attivi,
             "costo_clima_euro_ora": e.costo_clima and round(e.costo_clima, 3),
             "costo_gas_stesso_calore_euro_ora": e.costo_gas and round(e.costo_gas, 3),
@@ -784,6 +819,12 @@ class Gino(DataUpdateCoordinator[Esito]):
             "ore_caldaia_accesa_oggi": self.ore_caldaia(),
             "avvisi": self.avvisi,
         }
+
+    def conto_notte(self) -> dict[str, float]:
+        """Al buio, quanta batteria c'è e quanta ne serve alla casa."""
+        if not (conto := notte(self.misure, self.par)):
+            return {}
+        return {"batteria_utile_kWh": round(conto[0], 1), "serve_alla_casa_kWh": round(conto[1], 1)}
 
     def umidita(self) -> list[tuple[str, float]]:
         """L'umidità vicino a ogni clima, in tutte le stagioni."""

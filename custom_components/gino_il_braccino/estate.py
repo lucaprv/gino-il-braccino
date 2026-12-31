@@ -1,4 +1,4 @@
-"""Il cervello estivo di Gino: raffresca e deumidifica solo quando avanza sole.
+"""Il cervello estivo di Gino: raffresca e deumidifica con sole e batteria, mai dalla rete.
 
 Come motore.py non dipende da Home Assistant. Ogni climatizzatore è una stanza a sé.
 """
@@ -8,7 +8,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from .motore import Esito, Memoria, Misure, Parametri, conti_energia, num, segna
+from .motore import (
+    Esito,
+    Memoria,
+    Misure,
+    Parametri,
+    batteria_per,
+    conti_energia,
+    nota_batteria,
+    num,
+    segna,
+)
 
 RAFFRESCA = "raffresca"
 DEUMIDIFICA = "deumidifica"
@@ -36,6 +46,7 @@ class ParametriEstate:
     temp_voluta: float = 25
     umidita_max: float = 65
     sole_minimo: float = 1500
+    notte: bool = True  # al buio si può usare la batteria
 
 
 @dataclass(frozen=True)
@@ -117,7 +128,7 @@ def decidi_estate(
     batteria = p.scarica_max if m.soc is not None and m.soc > p.soc_min else 0.0
     voluti: dict[str, str] = {}
     trattenute, in_attesa = [], []
-    usati = 0.0
+    usati = per_clima = 0.0
     for s in stanze:
         if s.a_mano:
             mem.stanze.pop(s.entita, None)
@@ -138,14 +149,17 @@ def decidi_estate(
         ora, dal = ora_di(s)
         acceso = ora != SPENTO
         serve = ora if s.persa else bisogno(s, ora, pe)
-        # Chi è già acceso tollera un piccolo prelievo, chi è spento parte solo col sole
-        sole_ok = (
-            m.fv > 0
-            and m.fv >= pe.sole_minimo * (MARGINE_SOLE if acceso else 1)
-            and usati + s.watt <= avanza + (p.tolleranza_rete if acceso else 0)
+        aiuto = batteria_per(m, p, usati + s.watt, acceso)
+        if m.buio:
+            momento_ok = pe.notte and aiuto > 0
+        else:
+            momento_ok = m.fv >= pe.sole_minimo * (MARGINE_SOLE if acceso else 1)
+        # Chi è già acceso tollera un piccolo prelievo, chi è spento no
+        energia_ok = momento_ok and usati + s.watt <= avanza + aiuto + (
+            p.tolleranza_rete if acceso else 0
         )
         entro_limite = max(usati + s.watt - avanza, 0) - batteria <= p.limite_potenza
-        modo = serve if serve != SPENTO and sole_ok and entro_limite else SPENTO
+        modo = serve if serve != SPENTO and energia_ok and entro_limite else SPENTO
         if (
             modo != ora
             and dal
@@ -160,10 +174,11 @@ def decidi_estate(
         voluti[s.entita] = modo
         if modo != SPENTO:
             usati += s.watt
+            per_clima = max(per_clima, aiuto)
         elif serve != SPENTO:
             in_attesa.append(s)
 
-    e = conti_energia(m, p, usati)
+    e = conti_energia(m, p, usati, per_clima)
     fredde = [_aria(s) for s in libere if voluti[s.entita] == FREDDO]
     secche = [_aria(s) for s in libere if voluti[s.entita] == SECCO]
     if fredde or secche:
@@ -172,8 +187,16 @@ def decidi_estate(
             ([f"raffresco {_elenco(fredde)}"] if fredde else [])
             + ([f"deumidifico {_elenco(secche)}"] if secche else [])
         )
-        e.motivo = f"{fatti[0].upper()}{fatti[1:]}: il sole produce {_kw(m.fv)}"
-        e.motivo += f" e ne avanzano {_kw(avanza)}." if avanza >= 1 else ", ma adesso non avanza nulla."
+        fatti = f"{fatti[0].upper()}{fatti[1:]}"
+        if m.buio:
+            e.motivo = f"{fatti}.{nota_batteria(m, p, per_clima > 0)}"
+        else:
+            e.motivo = f"{fatti}: il sole produce {_kw(m.fv)}"
+            e.motivo += (
+                f" e ne avanzano {_kw(avanza)}." if avanza >= 1 else ", ma adesso non avanza nulla."
+            )
+            if e.da_batteria >= 1:
+                e.motivo += f" {_kw(e.da_batteria)} li mette la batteria."
         if trattenute:
             e.motivo += (
                 f" Tengo acceso ancora un po' {_elenco([s.nome for s in trattenute])}, "
@@ -184,17 +207,31 @@ def decidi_estate(
     elif in_attesa:
         e.decisione = ATTESA
         e.motivo = f"Servirebbe aria migliore in {_elenco([_aria(s) for s in in_attesa])}, "
-        if m.fv < pe.sole_minimo:
+        fermi = all(
+            (x := mem.stanze.get(s.entita))
+            and x[1]
+            and adesso - x[1] < p.tempo_minimo_s
+            for s in in_attesa
+        )
+        minimo = min(s.watt for s in in_attesa)
+        if fermi:
+            e.motivo += "ma ho spento da poco: aspetto prima di riaccendere."
+        elif m.buio:
+            if m.soc is None:
+                e.motivo += "ma è buio e una batteria non c'è: aspetto il sole."
+            elif not pe.notte:
+                e.motivo += "ma è buio e di notte non uso la batteria per rinfrescare."
+            else:
+                e.motivo += f"ma aspetto il sole.{nota_batteria(m, p)}"
+        elif m.fv < pe.sole_minimo:
             e.motivo += (
                 f"ma il sole produce {_kw(m.fv)} e ne voglio almeno {_kw(pe.sole_minimo)}."
             )
-        elif avanza < min(s.watt for s in in_attesa):
-            e.motivo += (
-                f"ma dal sole avanzano {_kw(max(avanza, 0))} e ne servono almeno "
-                f"{_kw(min(s.watt for s in in_attesa))}."
-            )
         else:
-            e.motivo += "ma ho spento da poco: aspetto prima di riaccendere."
+            e.motivo += (
+                f"ma dal sole avanzano {_kw(max(avanza, 0))} e ne servono almeno {_kw(minimo)}."
+            )
+            e.motivo += nota_batteria(m, p)
     else:
         e.decisione = BENE
         note = [s for s in libere if s.temperatura is not None or s.umidita is not None]

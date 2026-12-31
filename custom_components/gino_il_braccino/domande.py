@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import C_CASA, C_FV, MOD_AUTOMATICO, MOD_SPENTO, S_NOME, S_WATT, WATT_ELETTRO
 from .estate import ATTESA, DEUMIDIFICA, RAFFRESCA
-from .motore import CLIMATIZZATORI, RIPOSO, TERMOSIFONI, num
+from .motore import CLIMATIZZATORI, RIPOSO, TERMOSIFONI, batteria_per, notte, num
 
 if TYPE_CHECKING:
     from .coordinator import Gino
@@ -41,6 +41,7 @@ ESEMPI = (
     "Quanto ho risparmiato?",
     "Che temperatura c'è?",
     "Com'è l'umidità in casa?",
+    "La batteria basta fino a domattina?",
 )
 # "stato" da solo può essere anche "quanto è stato consumato"
 STATO = (
@@ -49,7 +50,7 @@ STATO = (
     r"\bnovita\b|tutto (bene|ok|a posto)|che (mi )?(dici|racconti)"
 )
 # Se la frase nomina una di queste cose, la domanda è su quella e non generica
-PRECISO = rf"batteri|fotovoltaic|pannell|temperatur|umid|risparmi|\bieri\b|settiman|\bmese\b|{'|'.join(APPARECCHI)}"
+PRECISO = rf"batteri|autonomia|\bnotte\b|stanotte|\bbuio\b|fotovoltaic|pannell|temperatur|umid|risparmi|\bieri\b|settiman|\bmese\b|{'|'.join(APPARECCHI)}"
 CONSIGLIO = (
     r"consigl|sugger|\bcome\b.*(risparmiare|spendere|consumare)|"
     r"(spendere|consumare|pagare) (di )?meno|posso risparmiare|cosa (devo|dovrei|posso) fare|cosa faccio"
@@ -130,8 +131,11 @@ async def async_risposta(gino: Gino, domanda: str) -> str | None:
         return _costo_caldo(gino)
     if not passato and dice(r"prezz|tariff|\b(costa|costano|pago|paghiamo)\b"):
         return _prezzi(gino)
-    if dice(r"batteri"):
-        return _batteria(gino)
+    if dice(r"batteri|autonomia|\bnotte\b|stanotte|\bbuio\b"):
+        testo = _batteria(gino)
+        if gino.misure.soc is not None and not gino.misure.buio and dice(r"nott|domattina|domani"):
+            testo += " Il conto per la notte lo faccio quando i pannelli si fermano."
+        return testo
     if dice(r"\bsole\b|fotovoltaic|pannell|produ[ct]"):
         return _sole(gino)
     if passato or dice(rf"consum|{LUCE}") or (dice(GAS) and dice(r"quant|\bore\b|oggi")):
@@ -423,6 +427,8 @@ def _elettrodomestico(gino: Gino, chiave: str) -> str:
     scoperto = max(m.consumo_base + clima - m.fv, 0)
     carica = m.soc is not None and m.soc > p.soc_min
     batteria = max(p.scarica_max - scoperto, 0) if carica else 0
+    if m.buio and not batteria_per(m, p, watt, False):
+        batteria = 0  # stanotte serve alla casa
     testo = _finto(gino)
     if sole >= watt:
         return testo + _scegli(gino, "si", (
@@ -472,7 +478,28 @@ def _batteria(gino: Gino, avvisa: bool = True) -> str:
         f"La batteria è al {soc}.",
         f"In batteria c'è il {soc}.",
         f"Di riserva abbiamo il {soc} di batteria.",
-    ))
+    )) + _fino_al_sole(gino)
+
+
+def _fino_al_sole(gino: Gino) -> str:
+    """Al buio dice se la batteria arriva fino a domattina."""
+    m, p = gino.misure, gino.par
+    if not m.buio:
+        return ""
+    if m.soc <= p.soc_min:
+        return " È buio e siamo al minimo: da qui in poi si paga la rete."
+    if not (conto := notte(m, p)):
+        return " Per dirti se basta fino al sole mi serve la sua capacità, nelle impostazioni."
+    utili, servono = conto
+    if utili >= servono:
+        return (
+            f" Alla casa basta fino al ritorno del sole: ci sono {num(utili, 1)} kWh utili e ne "
+            f"servono circa {num(servono, 1)}."
+        )
+    return (
+        f" Fino al ritorno del sole però non basta: ci sono {num(utili, 1)} kWh utili e ne "
+        f"servono circa {num(servono, 1)}."
+    )
 
 
 def _sole(gino: Gino, avvisa: bool = True) -> str:

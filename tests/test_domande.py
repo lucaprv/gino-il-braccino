@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from types import SimpleNamespace as NS
 import pytest
 from homeassistant.util import dt as dt_util
@@ -6,7 +7,8 @@ from custom_components.gino_il_braccino.const import *
 from custom_components.gino_il_braccino.domande import async_risposta, non_capito
 from custom_components.gino_il_braccino.motore import Misure, Parametri, conti
 
-OGGI = dt_util.now().date()
+# Il fuso delle prove: al momento dell'import Home Assistant è ancora in UTC
+OGGI = datetime.now(ZoneInfo("US/Pacific")).date()
 def g(n): return OGGI - timedelta(days=n)
 
 def gino(**k):
@@ -45,6 +47,8 @@ def gino(**k):
     ("che temperatura c'è in casa", ["19,6 °C", "8,0 °C"], {}),
     ("cosa c'è acceso", ["in funzione"], {}),
     ("che umidità c'è", ["Camera 55%"], {}),
+    ("la batteria basta fino a domattina?", ["80%", "capacità"], {"m": {"soc": 80}}),
+    ("quanta batteria c'è stanotte", ["80%", "pannelli si fermano"], {"m": {"soc": 80, "fv": 900}}),
     ("cosa sai fare", ["Puoi chiedermi"], {}),
     ("spegni i termosifoni", ["pagina in Home Assistant"], {}),
 ])

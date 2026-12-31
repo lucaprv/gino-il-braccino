@@ -67,13 +67,17 @@
           "soc_min": "Carica minima da non toccare",
           "soc_piena": "Carica da considerare piena",
           "scarica_max": "Potenza massima di scarica",
-          "carica_max": "Potenza massima di carica"
+          "carica_max": "Potenza massima di carica",
+          "riserva_clima": "Batteria ai clima solo da questa carica in su",
+          "capacita_batteria": "Capacità utilizzabile della batteria"
         },
         "description": "Lascia vuoti i sensori che non hai ancora. Quando l'impianto è attivo, inseriscili qui e spegni l'interruttore del fotovoltaico simulato.",
         "data_description": {
           "sensore_casa": "Deve comprendere anche i climatizzatori.",
           "sensore_rete": "Serve solo se manca il consumo totale della casa. Di norma positivo è prelievo.",
-          "sensore_batteria": "Serve solo insieme alla rete. Di norma positivo è scarica."
+          "sensore_batteria": "Serve solo insieme alla rete. Di norma positivo è scarica.",
+          "riserva_clima": "Sotto, la batteria resta alla casa. Vale di giorno e di notte.",
+          "capacita_batteria": "È nella scheda tecnica. Con questa, al buio Gino calcola se la batteria basta alla casa fino al sole prima di darne ai clima."
         }
       },
       "prezzi": {
@@ -126,17 +130,18 @@
       },
       "estate": {
         "title": "Estate",
-        "description": "D'estate Gino rinfresca e deumidifica solo con il sole che avanza. I termosifoni restano fuori dal gioco.",
+        "description": "D'estate Gino rinfresca e deumidifica con sole e batteria, mai dalla rete. I termosifoni restano fuori dal gioco.",
         "data": {
           "temp_max_estate": "Rinfresca da questa temperatura in su",
           "temp_estate": "Temperatura a cui rinfrescare",
           "umidita_max": "Deumidifica da questa umidità in su",
           "sole_minimo": "Produzione minima del fotovoltaico",
-          "estate_da": "È estate quando la media di un giorno fuori arriva a"
+          "estate_da": "È estate quando la media di un giorno fuori arriva a",
+          "notte_estate": "Rinfresca anche al buio, se la batteria basta"
         },
         "data_description": {
           "umidita_max": "Smette 5 punti più in basso. Con 100 non deumidifica quasi mai.",
-          "sole_minimo": "Oltre a questa produzione deve avanzare abbastanza sole per il clima.",
+          "sole_minimo": "Vale di giorno. Oltre a questa produzione deve esserci abbastanza sole o batteria per il clima.",
           "estate_da": "Vale con la stagione su Automatica. Torna inverno quando la media scende di 4 gradi."
         }
       },

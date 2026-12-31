@@ -17,7 +17,7 @@ def test_caldo_e_umido():
     assert "Cucina (28,0 °C" in e.motivo and "deumidifico Camera" in e.motivo
     assert vai([B])[0].decisione == DEUMIDIFICA
 def test_senza_sole_niente():
-    for m in (replace(M, fv=0), replace(M, fv=1400), replace(M, consumo_base=3500), replace(M, fv=0, soc=100)):
+    for m in (replace(M, fv=0), replace(M, fv=1400), replace(M, consumo_base=3500), replace(M, fv=0, soc=40), replace(M, fv=1400, soc=100)):
         e, v = vai([A, B], m); assert set(v.values()) == {"off"} and e.decisione == ATTESA
 def test_sole_per_uno_solo():
     _, v = vai([B, A], replace(M, fv=1900)); assert v == {"a": "cool", "b": "off"}
@@ -77,7 +77,7 @@ async def test_ciclo_estivo(hass, casa):
     e, g = await estate(hass, casa)
     assert casa == [(C1, "cool"), (C1, 25), (C2, "dry")] and st(hass, TH) == "heat"
     await giro(hass, g, 60); assert len(casa) == 3 and not g.avvisi
-    sole(hass, 0); await giro(hass, g, 4000)
+    sole(hass, 0); hass.states.async_set("sensor.soc", "15"); await giro(hass, g, 4000)
     assert st(hass, C1) == st(hass, C2) == "off" and st(hass, TH) == "heat"
     assert all(c[0] != TH for c in casa) and g.risparmio_totale == 0
 
@@ -93,17 +93,17 @@ async def test_cambio_a_mano_pausa_solo_quello(hass, casa):
     e, g = await estate(hass, casa); await giro(hass, g, 60)
     hass.states.async_set(C1, "off", hass.states.get(C1).attributes); n = len(casa)
     await giro(hass, g, 60); assert len(casa) == n and C1 in g.pause and st(hass, C2) == "dry" and not g.in_pausa
-    sole(hass, 0); await giro(hass, g, 4000); assert st(hass, C2) == "off"
+    sole(hass, 0); hass.states.async_set("sensor.soc", "15"); await giro(hass, g, 4000); assert st(hass, C2) == "off"
     sole(hass, 5); await giro(hass, g, 4000); assert st(hass, C1) == "cool"
     # Il modo cambiato a mano resta anche senza sole e dopo la pausa
     await giro(hass, g, 60); hass.states.async_set(C1, "fan_only", hass.states.get(C1).attributes)
-    sole(hass, 0); await giro(hass, g, 60); await giro(hass, g, 9000); assert st(hass, C1) == "fan_only"
+    sole(hass, 0); hass.states.async_set("sensor.soc", "15"); await giro(hass, g, 60); await giro(hass, g, 9000); assert st(hass, C1) == "fan_only"
 
 @pytest.mark.parametrize("come", ["modalita", "disattiva", "rimuovi", "inverno", "simula"])
 async def test_lascia_spento(hass, casa, come):
     e, g = await estate(hass, casa); await giro(hass, g, 60); assert st(hass, C1) == "cool"
     if come == "modalita": await g.async_modalita(MOD_CONSIGLIA)
-    elif come == "inverno": sole(hass, 0); hass.states.async_set("sensor.soc", "10"); await g.async_stagione("inverno")
+    elif come == "inverno": sole(hass, 0); hass.states.async_set("sensor.soc", "15"); hass.states.async_set("sensor.soc", "10"); await g.async_stagione("inverno")
     elif come == "simula": await g.async_simula(True)
     elif come == "disattiva": await hass.config_entries.async_set_disabled_by(e.entry_id, ConfigEntryDisabler.USER)
     else: await hass.config_entries.async_remove(e.entry_id)
@@ -151,7 +151,7 @@ async def test_domande_estive(hass, casa):
 
 async def test_soglie_sbagliate(hass, casa):
     e = await installa(hass)
-    r = await opzioni(hass, e, "estate", {C_TEMP_MAX: 25, C_TEMP_ESTATE: 25, C_UMIDITA_MAX: 65, C_SOLE_MIN: 1500, C_ESTATE_DA: 20})
+    r = await opzioni(hass, e, "estate", {C_TEMP_MAX: 25, C_TEMP_ESTATE: 25, C_UMIDITA_MAX: 65, C_SOLE_MIN: 1500, C_ESTATE_DA: 20, C_NOTTE_ESTATE: True})
     assert r["errors"] == {C_TEMP_ESTATE: "soglie_estate"}
 
 async def test_archivio_leggibile_dalla_0_5(hass, casa):

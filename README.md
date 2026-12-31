@@ -11,7 +11,8 @@
 - **Confronta i costi ogni minuto.** Calcola quanto costa un'ora di caldo con i climatizzatori e quanto costa lo stesso calore a gas.
 - **Usa prima il sole.** Toglie dalla produzione quello che consuma la casa, elettrodomestici compresi, poi considera la batteria e per ultima la rete.
 - **Segue la tua regola.** In partenza usa i climatizzatori solo con sole e batteria, senza prelevare dalla rete. Se preferisci, puoi fargli contare soltanto il costo.
-- **D'estate rinfresca gratis, o quasi.** Legge temperatura e umidità di ogni stanza e accende i climatizzatori, per rinfrescare o deumidificare, solo quando il fotovoltaico produce abbastanza.
+- **Sa quando è buio.** Di giorno guarda la produzione del momento e la carica della batteria. Quando i pannelli si fermano calcola se la batteria basta alla casa fino al mattino, e ai climatizzatori dà solo quella che avanza.
+- **D'estate rinfresca gratis, o quasi.** Legge temperatura e umidità di ogni stanza e accende i climatizzatori, per rinfrescare o deumidificare, solo quando bastano sole e batteria.
 - **Consiglia o comanda.** All'inizio dice solo cosa farebbe. Quando ti fidi, in Automatico accende e spegne climatizzatori e termostato.
 - **Protegge il comfort.** Se i climatizzatori non bastano torna ai termosifoni, e se cambi qualcosa a mano si fa da parte per un po'.
 - **Risponde alle domande**, scritte o a voce, da Home Assistant e da Alexa. Non serve un abbonamento a un'intelligenza artificiale.
@@ -27,7 +28,7 @@ Basta uno sguardo per capire come va. Sotto la faccia trovi il motivo della scel
 
 ## D'estate paga il sole
 
-Fa troppo caldo, o l'aria è troppo umida? Gino aspetta che avanzi sole e poi accende, stanza per stanza. Quando il sole cala spegne quelli che ha acceso lui. I tuoi non li tocca.
+Fa troppo caldo, o l'aria è troppo umida? Gino aspetta che bastino sole e batteria, poi accende, stanza per stanza. Quando non bastano più spegne quelli che ha acceso lui. I tuoi non li tocca.
 
 ![Gino d'estate: rinfresca il soggiorno e deumidifica la camera](https://raw.githubusercontent.com/lucaprv/gino-il-braccino/main/docs/estate.png)
 
@@ -133,6 +134,13 @@ Ogni minuto:
 3. Calcola quanto costerebbe lo stesso calore a gas: calore dei clima diviso la potenza della caldaia, per il costo di un'ora di caldaia.
 4. Sceglie, secondo l'opzione **Quando usare i clima** in Configura > Regole di decisione. Con **Solo sole e batteria** (predefinita) i clima non si accendono se servono più di 200 W dalla rete. Con **Conta solo il costo** si accendono ogni volta che costano meno del gas, anche dalla rete.
 
+### Giorno, notte e batteria
+
+- La batteria aiuta i climatizzatori solo dal 50% di carica in su, di giorno e di notte. Chi è già acceso continua fino al 45%. Il valore si cambia in Configura > Fotovoltaico e batteria.
+- Quando i pannelli producono meno di 50 W per Gino è buio. Se conosce la **capacità della batteria**, confronta i kWh utili con quelli che servono alla casa fino a un'ora e mezza dopo l'alba. Un climatizzatore parte solo se ne avanzano per almeno un'ora, e si ferma quando resta giusto quello che serve alla casa.
+- Il consumo della casa è una media di circa un'ora, così una lavatrice non cambia i conti della notte.
+- Senza la capacità, al buio conta solo la percentuale.
+
 Le protezioni:
 
 - almeno 30 minuti tra un cambio e l'altro, e media di 10 minuti su sole e consumi;
@@ -153,9 +161,10 @@ Ogni climatizzatore viene valutato da solo, con la temperatura e l'umidità che 
 | Rinfresca (`cool`) | da 26 °C | a 25 °C |
 | Deumidifica (`dry`) | da 65% di umidità, se la stanza è almeno a 23 °C | a 60%, o sotto i 22 °C |
 
-- Accende solo se il fotovoltaico produce almeno 1500 W e se il sole che avanza copre il consumo di quel climatizzatore. La batteria non viene usata per rinfrescare.
+- Di giorno accende solo se il fotovoltaico produce almeno 1500 W e se il sole che avanza, con l'aiuto della batteria carica, copre il consumo di quel climatizzatore.
+- Al buio usa solo la batteria, con le regole qui sopra. Si può vietare con **Rinfresca anche al buio** in Configura > Estate.
 - Con sole per un solo climatizzatore, parte la stanza più calda.
-- Se il sole non basta più, spegne quelli che ha acceso, rispettando il tempo minimo tra un cambio e l'altro. Oltre il limite di prelievo spegne subito.
+- Se l'energia non basta più, spegne quelli che ha acceso, rispettando il tempo minimo tra un cambio e l'altro. Oltre il limite di prelievo spegne subito.
 - I climatizzatori accesi a mano non vengono toccati. Quello che cambi a mano resta tuo per 2 ore, o finché è acceso.
 - I termosifoni non c'entrano: il termostato resta com'è.
 

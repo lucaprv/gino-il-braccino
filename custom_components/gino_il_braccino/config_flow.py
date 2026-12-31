@@ -51,6 +51,8 @@ PASSI: dict[str, dict[str, tuple[bool, Any]]] = {
         C_BATT_INV: (True, sel.BooleanSelector()),
         C_SOC_MIN: (True, _num(0, 90, 1, "%")),
         C_SOC_PIENA: (True, _num(10, 100, 1, "%")),
+        C_RISERVA: (False, _num(0, 100, 1, "%")),
+        C_CAPACITA: (False, _num(0.5, 200, 0.1, "kWh")),
         C_SCARICA_MAX: (True, _num(0, 20000, 100, W)),
         C_CARICA_MAX: (True, _num(0, 20000, 100, W)),
     },
@@ -93,6 +95,7 @@ PASSI: dict[str, dict[str, tuple[bool, Any]]] = {
         C_UMIDITA_MAX: (True, _num(40, 100, 1, "%")),
         C_SOLE_MIN: (True, _num(0, 20000, 100, W)),
         C_ESTATE_DA: (True, _num(12, 30, 0.5, "°C")),
+        C_NOTTE_ESTATE: (True, sel.BooleanSelector()),
     },
     "consumi": {
         C_STAT_LUCE: (False, sel.StatisticSelector()),

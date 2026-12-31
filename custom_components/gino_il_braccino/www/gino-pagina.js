@@ -302,6 +302,7 @@ class GinoPagina extends HTMLElement {
     return {
       modalita: this._st(e.modalita)?.state,
       decisione: dec?.state,
+      buio: !!a.buio,
       estate: a.stagione === "estate",
       stanze: a.stanze || [],
       haFv: !!a.fotovoltaico_simulato || !!this._s.fv,
@@ -374,6 +375,10 @@ class GinoPagina extends HTMLElement {
       (d.haFv ? tile(`Sole${f}`, `${num(d.a.produzione_fv, 0)} W`) : "") +
       (d.simulato || this._s.casa ? tile(`Casa senza clima${f}`, `${num(d.a.consumo_casa_senza_clima, 0)} W`) : "") +
       (d.a.batteria != null ? tile(`Batteria${f}`, `${num(d.a.batteria, 0)}%`) : "") +
+      (d.a.batteria_utile_kWh != null
+        ? tile("Batteria utile", `${num(d.a.batteria_utile_kWh, 1)} kWh`) +
+          tile("Alla casa fino al sole", `${num(d.a.serve_alla_casa_kWh, 1)} kWh`)
+        : "") +
       (d.oreCaldaiaOggi !== null ? tile("Caldaia oggi", `${num(d.oreCaldaiaOggi, 1)} ore`) : "") +
       [this._s.termostato, ...(d.estate ? [] : this._s.clima)].filter((id) => temp(id) != null)
         .map((id) => tile(this._st(id).attributes.friendly_name || id, `${num(temp(id), 1)} °C`, this._st(id).attributes.current_humidity)).join("");

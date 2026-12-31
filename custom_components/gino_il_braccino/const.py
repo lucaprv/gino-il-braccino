@@ -32,6 +32,9 @@ C_BATT = "sensore_batteria"
 C_BATT_INV = "batteria_invertita"
 C_SOC_MIN = "soc_min"
 C_SOC_PIENA = "soc_piena"
+C_CAPACITA = "capacita_batteria"
+C_RISERVA = "riserva_clima"
+C_NOTTE_ESTATE = "notte_estate"
 C_SCARICA_MAX = "scarica_max"
 C_CARICA_MAX = "carica_max"
 C_ESTERNA = "temperatura_esterna"
@@ -82,6 +85,8 @@ DEFAULTS = {
     C_BATT_INV: False,
     C_SOC_MIN: 20,
     C_SOC_PIENA: 90,
+    C_RISERVA: 50,
+    C_NOTTE_ESTATE: True,
     C_SCARICA_MAX: 3000,
     C_CARICA_MAX: 3000,
     C_TOLLERANZA: 1.5,

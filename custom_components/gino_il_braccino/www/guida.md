@@ -29,7 +29,7 @@ Con il fotovoltaico simulato acceso Gino non comanda mai, nemmeno in Automatico:
 
 ## Come decide d'inverno
 
-Ogni minuto Gino fa questi passaggi:
+Ogni minuto Gino guarda quanto producono i pannelli in quel momento e quanto è carica la batteria:
 
 1. Toglie dal sole quello che consuma la casa, elettrodomestici compresi. Il resto è disponibile per i climatizzatori.
 2. Se il sole non basta usa la batteria, e per ultima la rete.
@@ -40,14 +40,26 @@ Con **Solo sole e batteria** i climatizzatori restano spenti se serve prelevare 
 
 L'energia della batteria non è sempre gratis: più è scarica, più Gino la considera cara, perché la sera andrebbe ricomprata.
 
+## Di giorno e al buio
+
+- **Di giorno** contano la produzione del momento e la carica della batteria. La batteria aiuta i climatizzatori solo se è almeno al 50%. Sotto, resta alla casa.
+- **Al buio**, cioè quando i pannelli non producono, conta solo la batteria. Gino calcola quanta ne serve alla casa fino a un'ora e mezza dopo l'alba, in base al consumo dell'ultima ora. Ai climatizzatori dà solo quella che avanza.
+- **Se non basta** i climatizzatori non prendono energia dalla rete: d'inverno tornano i termosifoni, d'estate si aspetta il sole.
+
+Per fare il conto della notte serve la **Capacità utilizzabile della batteria**, in Impostazioni, Fotovoltaico e batteria. Finché manca, al buio Gino guarda solo la percentuale. Con **Conta solo il costo** la rete resta permessa, se costa meno del gas.
+
+Chi è già acceso smette 5 punti più in basso, al 45%, per non accendere e spegnere di continuo. La **Carica minima da non toccare** non viene mai usata per i climatizzatori.
+
 ## Cosa fa d'estate
 
 D'estate Gino lascia stare i termosifoni e guarda ogni climatizzatore per conto suo.
 
 1. Legge temperatura e umidità di ogni stanza.
 2. Se fa troppo caldo, da 26 °C in su, vuole **rinfrescare** fino a 25 °C. Se la temperatura va bene ma l'umidità è almeno 65%, vuole **deumidificare** e smette a 60%.
-3. Accende solo se il fotovoltaico produce almeno 1500 W e se, tolti i consumi della casa, avanza abbastanza sole per quel climatizzatore. Se basta per uno solo, comincia dalla stanza più calda.
-4. Quando il sole non basta più spegne i climatizzatori che ha acceso lui. La batteria la lascia per la sera.
+3. Di giorno accende solo se il fotovoltaico produce almeno 1500 W e se, tolti i consumi della casa, sole e batteria bastano per quel climatizzatore. Al buio accende solo se la batteria basta anche alla casa. Se basta per uno solo, comincia dalla stanza più calda.
+4. Quando l'energia non basta più spegne i climatizzatori che ha acceso lui.
+
+Se di notte non vuoi rinfrescare, spegni **Rinfresca anche al buio** in Impostazioni, Estate.
 
 Quelli che accendi tu non li tocca. Se cambi o spegni a mano uno dei suoi, lo lascia stare per 2 ore e continua con gli altri. Il tempo minimo di 30 minuti vale per ogni climatizzatore, quindi con una nuvola lunga può restare acceso ancora un po'. Se la rete supera il limite impostato, invece, spegne subito.
 
@@ -84,6 +96,7 @@ I valori qui sotto sono quelli di partenza. Li puoi cambiare in Impostazioni.
 - **Un'ora di caldo, adesso**: confronta il costo dei climatizzatori con quello dello stesso calore a gas. Il risparmio si conta solo in Automatico, mentre i climatizzatori scaldano.
 - **L'aria nelle stanze**: d'estate prende il posto della scheda qui sopra, con temperatura, umidità e scelta per ogni climatizzatore.
 - **La casa**: sole, consumi, batteria, caldaia e temperature. I valori finti sono segnati con (finto).
+- **Batteria utile** e **Alla casa fino al sole**: compaiono al buio, se Gino conosce la capacità della batteria.
 - **Comandi**: modalità, stagione, temperatura e prezzi. I prezzi sono quelli delle entità scelte: se li cambi qui cambiano ovunque.
 - **Chiedi a Gino**: scrivi una domanda o tocca una di quelle pronte.
 
@@ -98,6 +111,7 @@ A voce Gino risponde, ma non accende e non spegne nulla. Non serve un'intelligen
 - Quanto costa scaldare adesso?
 - Perché hai scelto i termosifoni?
 - Quanto ho risparmiato?
+- La batteria basta fino a domattina?
 - Quanta batteria c'è? Quanto produce il fotovoltaico?
 - Che temperatura c'è in casa? Che umidità c'è?
 - Cosa c'è acceso?

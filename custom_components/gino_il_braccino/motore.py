@@ -12,6 +12,9 @@ CLIMATIZZATORI = "climatizzatori"
 RIPOSO = "riposo"
 
 RENDIMENTO_ACCUMULO = 0.9
+BUIO = 50  # watt: sotto questa produzione conta solo la batteria
+MARGINE_CARICA = 5  # punti tra quando i clima iniziano e smettono di usare la batteria
+NOTTE_LUNGA = 14  # ore, se non si sa quando torna il sole
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,8 @@ class Parametri:
     tempo_minimo_s: float = 1800
     tolleranza_rete: float = 200
     limite_potenza: float = 3000
+    riserva_clima: float = 50
+    capacita: float | None = None  # kWh
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,13 @@ class Misure:
     esterna: float | None = None
     obiettivo: float = 20.0
     minima_protetta: float | None = None
+    ore_al_sole: float | None = None
+    consumo_medio: float | None = None  # della casa nell'ultima ora circa
+
+    @property
+    def buio(self) -> bool:
+        """I pannelli non producono."""
+        return self.fv < BUIO
 
 
 @dataclass
@@ -111,7 +123,51 @@ def valore_batteria(soc: float, prezzo: float, p: Parametri) -> float:
     return max(prezzo * (1 - carica), min(p.prezzo_immissione, prezzo))
 
 
-def conti(m: Misure, p: Parametri) -> Esito:
+def notte(m: Misure, p: Parametri) -> tuple[float, float] | None:
+    """Al buio: kWh utili in batteria e kWh che servono alla casa fino al sole."""
+    if not m.buio or m.soc is None or not p.capacita:
+        return None
+    utili = max(m.soc - p.soc_min, 0) / 100 * p.capacita * RENDIMENTO_ACCUMULO
+    casa = m.consumo_base if m.consumo_medio is None else m.consumo_medio
+    ore = NOTTE_LUNGA if m.ore_al_sole is None else m.ore_al_sole
+    return utili, max(casa - m.fv, 0) / 1000 * ore
+
+
+def batteria_per(m: Misure, p: Parametri, watt: float, acceso: bool) -> float:
+    """Watt che la batteria può dare ai clima senza lasciare la casa a secco stanotte."""
+    if m.soc is None or m.soc <= p.soc_min:
+        return 0.0
+    if m.soc < p.riserva_clima - (MARGINE_CARICA if acceso else 0):
+        return 0.0
+    if conto := notte(m, p):
+        utili, servono = conto
+        # Per partire deve avanzare almeno un'ora di clima
+        if utili < servono + (0 if acceso else watt / 1000):
+            return 0.0
+    return p.scarica_max
+
+
+def nota_batteria(m: Misure, p: Parametri, usata: bool = False) -> str:
+    """Spiega cosa Gino fa della batteria, soprattutto al buio."""
+    if m.soc is None:
+        return ""
+    carica = f"la batteria è al {num(m.soc, 0)}%"
+    if m.soc <= p.soc_min:
+        return f" È buio e {carica}, al minimo." if m.buio else ""
+    if not usata and m.soc < p.riserva_clima:
+        inizio = f" È buio, {carica}" if m.buio else f" L{carica[1:]}"
+        return f"{inizio} e la tengo per la casa: ai clima ne do dal {num(p.riserva_clima, 0)}%."
+    if not m.buio:
+        return ""
+    if conto := notte(m, p):
+        return (
+            f" È buio: in batteria ci sono {num(conto[0], 1)} kWh utili e alla casa ne servono "
+            f"{num(conto[1], 1)} fino al ritorno del sole."
+        )
+    return f" È buio e {carica}."
+
+
+def conti(m: Misure, p: Parametri, acceso: bool = False) -> Esito:
     """Confronta un'ora di clima con lo stesso calore fatto dalla caldaia."""
     prezzo, gas = m.prezzo_energia, m.prezzo_gas_ora
     assert prezzo is not None and gas is not None
@@ -123,7 +179,7 @@ def conti(m: Misure, p: Parametri) -> Esito:
     scoperto = max(base - fv, 0)
     batteria = p.scarica_max if m.soc is not None and m.soc > p.soc_min else 0.0
     rete_base = max(scoperto - batteria, 0)
-    batteria_libera = max(batteria - scoperto, 0)
+    batteria_libera = max(batteria_per(m, p, domanda, acceso) - scoperto, 0)
 
     da_fv = min(domanda, surplus)
     da_batt = min(domanda - da_fv, batteria_libera)
@@ -163,13 +219,13 @@ def conti(m: Misure, p: Parametri) -> Esito:
     )
 
 
-def conti_energia(m: Misure, p: Parametri, domanda: float) -> Esito:
+def conti_energia(m: Misure, p: Parametri, domanda: float, per_clima: float) -> Esito:
     """Da dove arriva l'energia dei clima e quanto costa, senza confronto col gas."""
     base, fv = max(m.consumo_base, 0), max(m.fv, 0)
     surplus, scoperto = max(fv - base, 0), max(base - fv, 0)
     batteria = p.scarica_max if m.soc is not None and m.soc > p.soc_min else 0.0
     da_fv = min(domanda, surplus)
-    da_batt = min(domanda - da_fv, max(batteria - scoperto, 0))
+    da_batt = min(domanda - da_fv, max(per_clima - scoperto, 0))
     da_rete = domanda - da_fv - da_batt
     costo = None
     if m.prezzo_energia is not None:
@@ -195,9 +251,9 @@ def decidi(m: Misure, p: Parametri, mem: Memoria, adesso: float) -> Esito:
             adesso,
         )
 
-    e = conti(m, p)
-    trascorso = adesso - mem.dal
     sui_clima = mem.decisione == CLIMATIZZATORI
+    e = conti(m, p, sui_clima)
+    trascorso = adesso - mem.dal
 
     # Fuori stagione, con un grado di isteresi
     soglia = p.fuori_stagione - (1 if mem.decisione == RIPOSO else 0)
@@ -244,13 +300,13 @@ def decidi(m: Misure, p: Parametri, mem: Memoria, adesso: float) -> Esito:
         e.decisione = TERMOSIFONI
         e.motivo = (
             f"Per i clima dovrei prelevare {num(e.da_rete, 0)} W dalla rete: "
-            f"meglio i termosifoni ({costi})."
+            f"meglio i termosifoni ({costi}).{nota_batteria(m, p)}"
         )
     elif e.risparmio >= (0 if sui_clima else p.risparmio_minimo):
         e.decisione = CLIMATIZZATORI
         e.motivo = (
             f"Conviene il clima: {costi}. Energia dei clima: "
-            f"{num(e.autoconsumo, 0)}% da sole e batteria."
+            f"{num(e.autoconsumo, 0)}% da sole e batteria.{nota_batteria(m, p, True)}"
         )
     else:
         e.decisione = TERMOSIFONI
