@@ -298,10 +298,19 @@ def decidi(m: Misure, p: Parametri, mem: Memoria, adesso: float) -> Esito:
     )
     if p.solo_autoconsumo and e.da_rete > p.tolleranza_rete:
         e.decisione = TERMOSIFONI
-        e.motivo = (
-            f"Per i clima dovrei prelevare {num(e.da_rete, 0)} W dalla rete: "
-            f"meglio i termosifoni ({costi}).{nota_batteria(m, p)}"
-        )
+        if e.risparmio > 0:
+            # Non è il prezzo a decidere: va detto che è la regola
+            e.motivo = (
+                f"I clima costerebbero meno ({costi}), ma dovrei prelevare "
+                f"{num(e.da_rete, 0)} W dalla rete e la tua regola è solo sole e batteria: "
+                "uso i termosifoni."
+            )
+        else:
+            e.motivo = (
+                f"Convengono i termosifoni: {costi}. Per i clima dovrei anche prelevare "
+                f"{num(e.da_rete, 0)} W dalla rete."
+            )
+        e.motivo += nota_batteria(m, p)
     elif e.risparmio >= (0 if sui_clima else p.risparmio_minimo):
         e.decisione = CLIMATIZZATORI
         e.motivo = (

@@ -370,7 +370,7 @@ def _costo_caldo(gino: Gino) -> str:
         return testo + "Io uso i clima."
     if e.costo_clima < e.costo_gas:
         # Il gas costa di più ma vince una regola: va detto quale
-        return testo + f"Però scelgo i termosifoni. {e.motivo}"
+        return testo + f"Però adesso niente clima. {e.motivo}"
     return testo + "Meglio i termosifoni."
 
 

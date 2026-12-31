@@ -16,7 +16,7 @@ export function confronto(giorni) {
 }
 
 /**
- * d: { haFv, modalita, decisione, estate, buio, motivo, simulato, comanda, pausa, avvisi[], attivi[],
+ * d: { haFv, modalita, decisione, estate, buio, costoClima, costoGas, motivo, simulato, comanda, pausa, avvisi[], attivi[],
  *      surplus, autoconsumo, risparmioOra, risparmioOggi,
  *      prezzoEnergia, prezzoGas, oreCaldaiaOggi, luce[{t,v}] in kWh }
  */
@@ -60,7 +60,11 @@ export function voce(d) {
         ? "Scalda coi clima: l'energia è roba nostra e il gas resta chiuso."
         : "Scalda coi clima: adesso costano meno del gas.";
   } else {
-    titolo = "Meglio i termosifoni, per ora.";
+    // Se i clima costano meno, a scegliere i termosifoni è una regola e non il prezzo
+    titolo =
+      d.costoClima != null && d.costoGas != null && d.costoClima < d.costoGas
+        ? "Per ora vado di termosifoni, anche se i clima costerebbero meno."
+        : "Meglio i termosifoni, per ora.";
   }
   if (d.simulato && d.modalita !== "spento") titolo = `Facciamo finta che ci sia il fotovoltaico. ${titolo}`;
 
@@ -76,7 +80,7 @@ export function voce(d) {
     consigli.push(
       d.oreCaldaiaOggi < 0.05
         ? "Oggi la caldaia non si è quasi accesa. Così mi piace."
-        : `Oggi la caldaia è rimasta accesa ${num(d.oreCaldaiaOggi, 1)} ore: ${num(euro)} € di gas.`
+        : `Oggi la caldaia è rimasta accesa ${num(d.oreCaldaiaOggi, 1)} ore: finora ${num(euro)} € di gas.`
     );
   }
 

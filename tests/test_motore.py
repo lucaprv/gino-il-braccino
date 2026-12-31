@@ -50,3 +50,8 @@ def test_prezzi_mancanti_riposo_e_clima_assenti():
     assert "prezzi" in vai(replace(M, prezzo_gas_ora=None)).motivo
     assert vai(replace(M, esterna=22)).decisione == RIPOSO
     assert vai(replace(M, fv=5000, potenza_clima=0)).decisione == TERMOSIFONI
+def test_motivo_dice_chi_costa_meno():
+    e = vai(replace(M, prezzo_energia=0.2)); assert e.decisione == TERMOSIFONI and e.risparmio > 0
+    assert e.motivo.startswith("I clima costerebbero meno") and "la tua regola" in e.motivo and "eglio" not in e.motivo
+    e = vai(replace(M, prezzo_energia=0.6)); assert e.decisione == TERMOSIFONI and e.risparmio < 0
+    assert e.motivo.startswith("Convengono i termosifoni") and "regola" not in e.motivo
