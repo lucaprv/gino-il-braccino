@@ -80,7 +80,7 @@ export function voce(d) {
     consigli.push(
       d.oreCaldaiaOggi < 0.05
         ? "Oggi la caldaia non si è quasi accesa. Così mi piace."
-        : `Oggi la caldaia è rimasta accesa ${num(d.oreCaldaiaOggi, 1)} ore: finora ${num(euro)} € di gas.`
+        : `Oggi la caldaia è rimasta accesa ${num(d.oreCaldaiaOggi, 1)} ore: finora hai speso ${num(euro)} € di gas.`
     );
   }
 
